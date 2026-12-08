@@ -24,6 +24,9 @@ local UnitName = UnitName
 local UNKNOWN = UNKNOWN
 
 local MYREALM = E.myrealm
+-- Classes read from a live unit this session (target, mouseover, focus). They come
+-- from the unit's own fields and win over the scoreboard and older cache entries.
+local liveClass = {}
 local GAME_LOCALE = GetLocale()
 local ENGLISH_CLASS_NAMES
 
@@ -189,11 +192,13 @@ function CC:PLAYER_ENTERING_WORLD()
 		self.onBattleground = false
 	end
 
+	-- Live units are the most reliable source everywhere, arenas included.
+	self:RegisterEvent("PLAYER_TARGET_CHANGED")
+	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+	self:RegisterEvent("PLAYER_FOCUS_CHANGED")
+
 	if self.inInstance or self.onBattleground then
 		self.lastNumPlayers = 0
-
-		self:UnregisterEvent("PLAYER_TARGET_CHANGED")
-		self:UnregisterEvent("UPDATE_MOUSEOVER_UNIT")
 
 		self:UnregisterEvent("PARTY_MEMBERS_CHANGED")
 		self:UnregisterEvent("RAID_ROSTER_UPDATE")
@@ -205,9 +210,6 @@ function CC:PLAYER_ENTERING_WORLD()
 		end
 	else
 		self.lastNumPlayers = 0
-
-		self:RegisterEvent("PLAYER_TARGET_CHANGED")
-		self:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 
 		self:RegisterEvent("PARTY_MEMBERS_CHANGED")
 		self:RegisterEvent("RAID_ROSTER_UPDATE")
@@ -298,13 +300,17 @@ function CC:RAID_ROSTER_UPDATE()
 	end
 end
 
-function CC:PLAYER_TARGET_CHANGED()
-	if not UnitExists("target") or not UnitIsPlayer("target") then return end
+function CC:CacheUnit(unit)
+	if not UnitExists(unit) or not UnitIsPlayer(unit) then return end
 
-	local _, class = UnitClass("target")
+	local _, class = UnitClass(unit)
 	if not class then return end
 
-	local name, realm = UnitName("target")
+	local name, realm = UnitName(unit)
+	if not name or name == UNKNOWN then return end
+	if realm == "" then realm = nil end
+
+	liveClass[(realm or MYREALM).."-"..name] = class
 
 	if self.onBattleground then
 		self:CachePlayer(name, class, realm)
@@ -313,19 +319,16 @@ function CC:PLAYER_TARGET_CHANGED()
 	end
 end
 
+function CC:PLAYER_TARGET_CHANGED()
+	self:CacheUnit("target")
+end
+
 function CC:UPDATE_MOUSEOVER_UNIT()
-	if not UnitExists("mouseover") or not UnitIsPlayer("mouseover") then return end
+	self:CacheUnit("mouseover")
+end
 
-	local _, class = UnitClass("mouseover")
-	if not class then return end
-
-	local name, realm = UnitName("mouseover")
-
-	if self.onBattleground then
-		self:CachePlayer(name, class, realm)
-	else
-		self:CachePlayer(name, class)
-	end
+function CC:PLAYER_FOCUS_CHANGED()
+	self:CacheUnit("focus")
 end
 
 function CC:UPDATE_BATTLEFIELD_SCORE()
@@ -345,7 +348,11 @@ function CC:UPDATE_BATTLEFIELD_SCORE()
 
 		if name and class then
 			name, realm = split("-", name)
-			self:CachePlayer(name, class, realm)
+			-- the scoreboard names the class from the client's name cache, which can be
+			-- stale; a class already read from the live unit is not overwritten
+			if not liveClass[(realm or MYREALM).."-"..name] then
+				self:CachePlayer(name, class, realm)
+			end
 		end
 	end
 end

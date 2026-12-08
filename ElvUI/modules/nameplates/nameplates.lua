@@ -418,6 +418,13 @@ end
 function mod:OnHide()
 	mod.VisiblePlates[self.UnitFrame] = nil
 
+	-- The client reuses plate frames: a frame left in the query list would get the
+	-- class of the player it showed before, painted over whoever it shows next.
+	local name = self.UnitFrame.UnitName
+	if name and queryList[name] == self.UnitFrame then
+		queryList[name] = nil
+	end
+
 	self.UnitFrame.unit = nil
 
 	mod:HideAuraIcons(self.UnitFrame.Buffs)
@@ -882,11 +889,14 @@ function mod:UpdatePlateFonts()
 	self:ForEachPlate("UpdateFonts")
 end
 
+-- Apply a learned or corrected class to every plate that shows this name right now
+-- (not only to a queued frame, which may already show someone else).
 function mod:ClassCache_ClassUpdated(_, name, class)
-	if queryList[name] then
-		local frame = queryList[name]
+	if not name then return end
+	queryList[name] = nil
 
-		if frame.UnitType then 
+	for frame in pairs(self.VisiblePlates) do
+		if frame:IsShown() and frame.UnitName == name and frame.UnitType and frame.UnitType ~= "FRIENDLY_NPC" then
 			if frame.UnitType == "ENEMY_NPC" then
 				frame.UnitType = "ENEMY_PLAYER"
 			end
@@ -896,9 +906,10 @@ function mod:ClassCache_ClassUpdated(_, name, class)
 				self:UpdateElement_HealthColor(frame)
 			end
 			self:UpdateElement_Name(frame)
+			if frame.UnitType == "ENEMY_PLAYER" then
+				self:UpdateElement_HealerIcon(frame)
+			end
 		end
-
-		queryList[name] = nil
 	end
 end
 
