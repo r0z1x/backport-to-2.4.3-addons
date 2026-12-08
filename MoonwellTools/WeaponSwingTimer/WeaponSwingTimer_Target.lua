@@ -235,7 +235,7 @@ addon_data.target.OnCombatLogUnfiltered = function(combat_info)
         addon_data.core.MissHandler("target", miss_type, is_offhand)
     elseif event == "SPELL_DAMAGE" or event == "SPELL_MISSED" then
         local spell_name = modern and combat_info[13] or combat_info[10]
-        local _, _, _, _, _, _, spell_id = GetSpellInfo(spell_name)
+        local spell_id -- 2.4.3: GetSpellInfo has no spell id to give (slot 7 is the cast time)
         addon_data.core.SpellHandler("target", spell_id)
     end
 end

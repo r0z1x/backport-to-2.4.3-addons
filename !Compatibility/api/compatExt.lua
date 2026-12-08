@@ -517,13 +517,14 @@ do
 		return name, rank
 	end
 
-	-- Some 8606 cores expose a NON-retail GetSpellInfo (layout name, icon, ...)
-	-- that also rejects spell-name input. Ported code both calls
-	-- GetSpellInfo(<name>) (ScanSpells) and reads the icon at retail slot 3, so
-	-- we always override with a wrapper: pass name strings straight through, and
-	-- for a numeric id return the retail layout (name, rank, icon, ...) with
-	-- name+icon taken from the native call (icon = whichever return looks like a
-	-- texture path) and the tooltip/known-name table as a fallback.
+	-- GetSpellInfo is wrapped, never reshaped: the native 2.4.3 answer goes through
+	-- as is (see the wrapper below), because the addons written for 2.4.3 share this
+	-- global with the ported ones. The wrapper adds what ported code needs on top:
+	-- numeric-string ids, a name echoed back for a spell the client does not resolve
+	-- (with the icon from the known-name table or the spellbook), the name from the
+	-- spell tooltip for an unresolved id, and a guard for a foreign (name, icon, ...)
+	-- layout. Ported code that wants retail-only slots (castTime at 4, spellID at 7)
+	-- must not read them from here.
 	do
 		local nativeGSI = GetSpellInfo
 		local function looksLikePath(v)
@@ -579,37 +580,56 @@ do
 			[28596] = "Master",
 		}
 
-		function GetSpellInfo(spell)
+		-- The wrapper keeps the NATIVE 2.4.3 return order
+		--     name, rank, icon, cost, isFunnel, powerType, castTime, minRange, maxRange
+		-- for every spell the client resolves: addons written for 2.4.3 read the cost
+		-- at slot 4, the cast time at slot 7 and the ranges at 8-9, and a retail-shaped
+		-- answer (castTime at 4, spellID at 7) silently feeds them garbage. On top of the
+		-- native answer it only fills holes: numeric strings, a missing icon or rank, and
+		-- numbers (0) in the cost and cast time slots where the client gives nothing.
+		local function fromNative(spell, rank)
+			if not nativeGSI then return nil end
+			local name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange = nativeGSI(spell, rank)
+			if type(name) ~= "string" then return nil end
+			if looksLikePath(r) then
+				-- a foreign layout (name, icon, ...): only the name and the icon are trusted
+				return name, nil, r, 0, nil, nil, 0
+			end
+			return name, r, icon, cost or 0, isFunnel, powerType, castTime or 0, minRange, maxRange
+		end
+
+		function GetSpellInfo(spell, rank)
 			-- AtlasLoot passes spell ids as numeric strings ("12345").
 			spell = tonumber(spell) or spell
 			if type(spell) == "string" then
-				-- ported code calls GetSpellInfo(<name>) expecting name, rank, icon;
-				-- recover the icon via the known name->id map, then the player's
-				-- spellbook (native by-name yields no icon on this core).
+				local name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange = fromNative(spell, rank)
+				if name then
+					return name, r, icon or bookIconByName(name), cost, isFunnel, powerType, castTime, minRange, maxRange
+				end
+				-- a name the client does not resolve (a spell the player has not got):
+				-- ported code calls GetSpellInfo(<name>) expecting the name and the icon
+				-- back; recover the icon via the known name->id map, then the spellbook.
 				local id = KNOWN_NAME_TO_ID[spell]
-				local icon = (id and select(2, nativeInfo(id))) or bookIconByName(spell)
-				-- castTime returned as 0 (not nil) so ported code doing
-				-- `castTime > 0` compares against a number instead of erroring.
-				return spell, nil, icon, 0, nil, nil
+				icon = (id and select(2, nativeInfo(id))) or bookIconByName(spell)
+				return spell, nil, icon, 0, nil, nil, 0
 			end
-			-- non-number (incl. nil, e.g. GetSpellInfo(nil) from a combat-log
-			-- id that this core doesn't provide): keep name nil but return
-			-- castTime as 0 so ported `castTime > 0` compares a number.
-			if type(spell) ~= "number" then return nil, nil, nil, 0, nil, nil end
-			local name, icon = nativeInfo(spell)
-			if not name then
-				name = readSpellTooltip(spell)
+			-- non-number (incl. nil, e.g. GetSpellInfo(nil) from a combat-log id this
+			-- core doesn't provide): no name, but numbers in the cost and cast time
+			-- slots so `castTime > 0` compares a number.
+			if type(spell) ~= "number" then return nil, nil, nil, 0, nil, nil, 0 end
+
+			local name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange = fromNative(spell)
+			if name then
+				-- profession ranks: AtlasLoot concatenates the rank slot, nil aborts it
+				if r == nil or r == "" then r = PROF_RANKS[spell] or r end
+				return name, r, icon or bookIconByName(name), cost, isFunnel, powerType, castTime, minRange, maxRange
 			end
-			-- icon fallback via the player's spellbook (own-cast auras).
-			if not icon then icon = bookIconByName(name) end
-			-- name not resolvable: keep name/icon nil (so `if GetSpellInfo(id)`
-			-- checks still fail) but return castTime as 0 so ported code doing
-			-- `castTime > 0` compares against a number instead of erroring.
-			if not name then return nil, nil, nil, 0, nil, nil, spell end
-			-- name, rank, icon, castTime, minRange, maxRange, spellID
-			-- castTime returned as 0 (not nil) so ported code doing
-			-- `castTime > 0` compares against a number instead of erroring.
-			return name, PROF_RANKS[spell], icon, 0, nil, nil, spell
+
+			-- the client does not resolve the id: the name from the spell tooltip or the
+			-- known-name table; no name at all keeps `if GetSpellInfo(id)` checks failing.
+			name = readSpellTooltip(spell)
+			if not name then return nil, nil, nil, 0, nil, nil, 0 end
+			return name, PROF_RANKS[spell], bookIconByName(name), 0, nil, nil, 0
 		end
 	end
 

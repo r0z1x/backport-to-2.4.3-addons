@@ -110,7 +110,10 @@ addon_data.hunter.StartCastingSpell = function(spell_id)
     local settings = character_hunter_settings
 
     if not addon_data.hunter.casting and UnitCanAttack('player', 'target') then
-        spell_name, _, _, cast_time, _, _, _ = GetSpellInfo(spell_id)
+        -- 2.4.3: slot 4 of GetSpellInfo is the power cost, not the cast time; the shots with a
+        -- cast time are driven by the cast bar module from its own table
+        spell_name = GetSpellInfo(spell_id)
+        cast_time = 0
         if cast_time == nil then
 			
             return 
