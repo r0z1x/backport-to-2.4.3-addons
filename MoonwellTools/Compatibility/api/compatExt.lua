@@ -589,7 +589,14 @@ do
 		-- numbers (0) in the cost and cast time slots where the client gives nothing.
 		local function fromNative(spell, rank)
 			if not nativeGSI then return nil end
-			local name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange = nativeGSI(spell, rank)
+			-- never pass an explicit nil rank: the C function counts arguments, and a
+			-- second (nil) one sends an id lookup down the name+rank path -> nil.
+			local name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange
+			if rank ~= nil then
+				name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange = nativeGSI(spell, rank)
+			else
+				name, r, icon, cost, isFunnel, powerType, castTime, minRange, maxRange = nativeGSI(spell)
+			end
 			if type(name) ~= "string" then return nil end
 			if looksLikePath(r) then
 				-- a foreign layout (name, icon, ...): only the name and the icon are trusted
