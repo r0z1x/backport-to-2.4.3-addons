@@ -13,6 +13,10 @@
 	/auratimers [on|off]
 ]]
 
+-- the shim ships both as !Compatibility and inside MoonwellTools: one copy is enough
+if CompatAuraTimersLoaded then return end
+CompatAuraTimersLoaded = true
+
 --Cache global variables
 local _G = _G
 local ceil = math.ceil

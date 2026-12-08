@@ -4,7 +4,7 @@
 ## Notes-ruRU: MoonwellRaidAnnouncer (босс-моды) и Moonwell Threat Meter, объединённые в один аддон, с общим лаунчером.
 ## Author: Made with ♥ for the players by the Moonwell team
 ## Version: 3.0
-## SavedVariables: MoonwellToolsDB, MoonwellRaidAnnouncerDB, MoonwellRaidAnnouncerFubarDB, MoonwellThreatMeterDB, MoonwellThreatMeterDefaultProfile, AtlasLootClassicDB, PallyPowerDB, PallyPower_Assignments, PallyPower_NormalAssignments, PallyPower_AuraAssignments, PallyPower_SavedPresets, PallyPower_ChanNames, PallyPowerSmartDB
+## SavedVariables: CompatAuraTimersDB, MoonwellToolsDB, MoonwellRaidAnnouncerDB, MoonwellRaidAnnouncerFubarDB, MoonwellThreatMeterDB, MoonwellThreatMeterDefaultProfile, AtlasLootClassicDB, PallyPowerDB, PallyPower_Assignments, PallyPower_NormalAssignments, PallyPower_AuraAssignments, PallyPower_SavedPresets, PallyPower_ChanNames, PallyPowerSmartDB
 ## SavedVariablesPerCharacter: character_core_settings, character_player_settings, character_target_settings, character_hunter_settings, character_castbar_settings, character_gcd_settings
 
 #############################################
@@ -16,6 +16,7 @@
 Compatibility\errorHandler.lua
 Compatibility\api\api.xml
 Compatibility\slashCommands.lua
+Compatibility\auraTimers.lua
 
 #############################################
 # MoonwellRaidAnnouncer (boss mods, Ace2)   #
