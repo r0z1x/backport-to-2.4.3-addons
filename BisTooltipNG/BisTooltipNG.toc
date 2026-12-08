@@ -1,0 +1,38 @@
+## Interface: 20400
+## Title: TBC Best In Slot Tooltip
+## Notes: Best in slot lists with gems and enchants in item tooltips (TBC 2.4.3 backport)
+## Version: 1.8.0-tbc
+## Author: Made with ♥ for the players by the Moonwell team
+## DefaultState: Enabled
+## SavedVariables: BisTooltipNGDB
+
+Templates.xml
+Compat.lua
+
+lib\LibStub\LibStub.lua
+lib\CallbackHandler-1.0\CallbackHandler-1.0.lua
+lib\LibDataBroker-1.1\LibDataBroker-1.1.lua
+lib\LibDBIcon-1.0\LibDBIcon-1.0.lua
+lib\AceGUI-3.0\AceGUI-3.0.xml
+lib\AceDB-3.0\AceDB-3.0.lua
+lib\AceConsole-3.0\AceConsole-3.0.xml
+lib\AceAddon-3.0\AceAddon-3.0.xml
+lib\AceConfig-3.0\AceConfig-3.0.xml
+
+BisTooltipData.lua
+SpellIcons.lua
+TrinketProcs.lua
+EnchantIds.lua
+Core.lua
+Locale.lua
+LocaleData_ruRU.lua
+TooltipData_ruRU.lua
+TooltipRU.lua
+Config.lua
+Tooltip.lua
+Bislist.lua
+TalentFrame.lua
+Consumables.lua
+RotationData.lua
+Rotation.lua
+Inspect.lua

@@ -1,0 +1,470 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+..\FrameXML\UI.xsd">
+
+<Script file="Plugins\Comm.lua"/>
+<Script file="Plugins\ServerEvents.lua"/>
+<Script file="Plugins\Colors.lua"/>
+<Script file="Plugins\TargetMonitor.lua"/>
+<Script file="Plugins\Bars.lua"/>
+<Script file="Plugins\Messages.lua"/>
+<Script file="Plugins\Sound.lua"/>
+<Script file="Plugins\RaidWarn.lua"/>
+<Script file="Plugins\BossBlock.lua"/>
+<Script file="Plugins\RaidIcon.lua"/>
+
+<Script file="Extras\CustomBar.lua"/>
+<Script file="Extras\Tranq.lua"/>
+<Script file="Extras\Proximity.lua"/>
+<Script file="Extras\Version.lua"/>
+<Script file="Extras\Test.lua"/>
+<Script file="Extras\Flash.lua"/>
+<Script file="Extras\Pull.lua"/>
+
+<!-- TBC raids. The old combat-log/yell driven modules were replaced by
+     server-driven registration stubs (casts, phases and pull timers come
+     straight from the Moonwell server, rendered by the ServerEvents plugin).
+     The originals are kept on disk as *.lua.combatlog.bak for rollback. -->
+<Script file="Outland\Doomwalker.lua"/>
+<Script file="Outland\Kazzak.lua"/>
+<Script file="Outland\Gruul.lua"/>
+<Script file="Outland\Maulgar.lua"/>
+<Script file="Outland\Magtheridon.lua"/>
+
+<Script file="Karazhan\Curator.lua"/>
+<Script file="Karazhan\Hyakiss.lua"/>
+<Script file="Karazhan\Malchezaar.lua"/>
+<Script file="Karazhan\ShadeOfAran.lua"/>
+<Script file="Karazhan\Terestian.lua"/>
+<Script file="Karazhan\Opera.lua"/>
+<Script file="Karazhan\Moroes.lua"/>
+<Script file="Karazhan\Attumen.lua"/>
+<Script file="Karazhan\Maiden.lua"/>
+<Script file="Karazhan\Netherspite.lua"/>
+<Script file="Karazhan\Nightbane.lua"/>
+
+<Script file="SC\Hydross.lua"/>
+<Script file="SC\Karathress.lua"/>
+<Script file="SC\Leotheras.lua"/>
+<Script file="SC\Morogrim.lua"/>
+<Script file="SC\Lurker.lua"/>
+<Script file="SC\Vashj.lua"/>
+
+<Script file="TheEye\Alar.lua"/>
+<Script file="TheEye\Reaver.lua"/>
+<Script file="TheEye\Kaelthas.lua"/>
+<Script file="TheEye\Solarian.lua"/>
+
+<Script file="BlackTemple\Najentus.lua"/>
+<Script file="BlackTemple\Gurtogg.lua"/>
+<Script file="BlackTemple\Supremus.lua"/>
+<Script file="BlackTemple\Shade.lua"/>
+<Script file="BlackTemple\Teron.lua"/>
+<Script file="BlackTemple\Souls.lua"/>
+<Script file="BlackTemple\Shahraz.lua"/>
+<Script file="BlackTemple\Council.lua"/>
+<Script file="BlackTemple\Illidan.lua"/>
+
+<Script file="Hyjal\Anetheron.lua"/>
+<Script file="Hyjal\Winterchill.lua"/>
+<Script file="Hyjal\Azgalor.lua"/>
+<Script file="Hyjal\Archimonde.lua"/>
+<Script file="Hyjal\Kazrogal.lua"/>
+<Script file="Hyjal\HyjalSummit.lua"/>
+
+<Script file="ZulAman\Nalorakk.lua"/>
+<Script file="ZulAman\Halazzi.lua"/>
+<Script file="ZulAman\Jan'alai.lua"/>
+<Script file="ZulAman\Akil'zon.lua"/>
+<Script file="ZulAman\Malacrass.lua"/>
+<Script file="ZulAman\Zul'jin.lua"/>
+
+<Script file="Sunwell\Kalecgos.lua"/>
+<Script file="Sunwell\Brutallus.lua"/>
+<Script file="Sunwell\Felmyst.lua"/>
+<Script file="Sunwell\Twins.lua"/>
+<Script file="Sunwell\Muru.lua"/>
+<Script file="Sunwell\KilJaeden.lua"/>
+
+<!-- Server-driven boss registrations (casts/phases pushed by the server and
+     rendered by Plugins\ServerEvents.lua). These files only register the
+     encounter so it appears in the options/zone menu. -->
+
+<!-- Naxxramas -->
+<Script file="Naxxramas\AnubRekhan.lua"/>
+<Script file="Naxxramas\GrandWidowFaerlina.lua"/>
+<Script file="Naxxramas\Maexxna.lua"/>
+<Script file="Naxxramas\NoththePlaguebringer.lua"/>
+<Script file="Naxxramas\HeigantheUnclean.lua"/>
+<Script file="Naxxramas\Loatheb.lua"/>
+<Script file="Naxxramas\InstructorRazuvious.lua"/>
+<Script file="Naxxramas\GothiktheHarvester.lua"/>
+<Script file="Naxxramas\TheFourHorsemen.lua"/>
+<Script file="Naxxramas\Patchwerk.lua"/>
+<Script file="Naxxramas\Grobbulus.lua"/>
+<Script file="Naxxramas\Gluth.lua"/>
+<Script file="Naxxramas\Thaddius.lua"/>
+<Script file="Naxxramas\Sapphiron.lua"/>
+<Script file="Naxxramas\KelThuzad.lua"/>
+
+<!-- Blackwing Lair -->
+<Script file="BlackwingLair\RazorgoretheUntamed.lua"/>
+<Script file="BlackwingLair\VaelastrasztheCorrupt.lua"/>
+<Script file="BlackwingLair\BroodlordLashlayer.lua"/>
+<Script file="BlackwingLair\Firemaw.lua"/>
+<Script file="BlackwingLair\Ebonroc.lua"/>
+<Script file="BlackwingLair\Flamegor.lua"/>
+<Script file="BlackwingLair\Chromaggus.lua"/>
+<Script file="BlackwingLair\Nefarian.lua"/>
+
+<!-- Ahn'Qiraj -->
+<Script file="AhnQiraj\TheProphetSkeram.lua"/>
+<Script file="AhnQiraj\BugTrio.lua"/>
+<Script file="AhnQiraj\BattleguardSartura.lua"/>
+<Script file="AhnQiraj\FankrisstheUnyielding.lua"/>
+<Script file="AhnQiraj\Viscidus.lua"/>
+<Script file="AhnQiraj\PrincessHuhuran.lua"/>
+<Script file="AhnQiraj\TwinEmperors.lua"/>
+<Script file="AhnQiraj\Ouro.lua"/>
+<Script file="AhnQiraj\CThun.lua"/>
+
+<!-- Ruins of Ahn'Qiraj -->
+<Script file="RuinsOfAhnQiraj\Kurinnaxx.lua"/>
+<Script file="RuinsOfAhnQiraj\GeneralRajaxx.lua"/>
+<Script file="RuinsOfAhnQiraj\Moam.lua"/>
+<Script file="RuinsOfAhnQiraj\BurutheGorger.lua"/>
+<Script file="RuinsOfAhnQiraj\AyamisstheHunter.lua"/>
+<Script file="RuinsOfAhnQiraj\OssiriantheUnscarred.lua"/>
+
+<!-- Hellfire Ramparts -->
+<Script file="HellfireRamparts\WatchkeeperGargolmar.lua"/>
+<Script file="HellfireRamparts\OmortheUnscarred.lua"/>
+<Script file="HellfireRamparts\VazrudentheHerald.lua"/>
+
+<!-- The Blood Furnace -->
+<Script file="BloodFurnace\TheMaker.lua"/>
+<Script file="BloodFurnace\Broggok.lua"/>
+<Script file="BloodFurnace\KelidantheBreaker.lua"/>
+
+<!-- The Shattered Halls -->
+<Script file="ShatteredHalls\GrandWarlockNethekurse.lua"/>
+<Script file="ShatteredHalls\BloodGuardPorung.lua"/>
+<Script file="ShatteredHalls\WarbringerOmrogg.lua"/>
+<Script file="ShatteredHalls\WarchiefKargathBladefist.lua"/>
+
+<!-- The Slave Pens -->
+<Script file="SlavePens\MennutheBetrayer.lua"/>
+<Script file="SlavePens\RokmartheCrackler.lua"/>
+<Script file="SlavePens\Quagmirran.lua"/>
+<Script file="SlavePens\Ahune.lua"/>
+
+<!-- The Underbog -->
+<Script file="Underbog\Hungarfen.lua"/>
+<Script file="Underbog\Ghazan.lua"/>
+<Script file="Underbog\SwamplordMuselek.lua"/>
+<Script file="Underbog\TheBlackStalker.lua"/>
+
+<!-- The Steamvault -->
+<Script file="SteamVault\HydromancerThespia.lua"/>
+<Script file="SteamVault\MekgineerSteamrigger.lua"/>
+<Script file="SteamVault\WarlordKalithresh.lua"/>
+
+<!-- Mana-Tombs -->
+<Script file="ManaTombs\Pandemonius.lua"/>
+<Script file="ManaTombs\Tavarok.lua"/>
+<Script file="ManaTombs\Nexus-PrinceShaffar.lua"/>
+<Script file="ManaTombs\Yor.lua"/>
+
+<!-- Auchenai Crypts -->
+<Script file="AuchenaiCrypts\ShirraktheDeadWatcher.lua"/>
+<Script file="AuchenaiCrypts\ExarchMaladaar.lua"/>
+
+<!-- Sethekk Halls -->
+<Script file="SethekkHalls\DarkweaverSyth.lua"/>
+<Script file="SethekkHalls\TalonKingIkiss.lua"/>
+<Script file="SethekkHalls\Anzu.lua"/>
+
+<!-- Shadow Labyrinth -->
+<Script file="ShadowLabyrinth\AmbassadorHellmaw.lua"/>
+<Script file="ShadowLabyrinth\BlackhearttheInciter.lua"/>
+<Script file="ShadowLabyrinth\GrandmasterVorpil.lua"/>
+<Script file="ShadowLabyrinth\Murmur.lua"/>
+
+<!-- The Mechanar -->
+<Script file="Mechanar\GatewatcherGyro-Kill.lua"/>
+<Script file="Mechanar\GatewatcherIron-Hand.lua"/>
+<Script file="Mechanar\Mechano-LordCapacitus.lua"/>
+<Script file="Mechanar\NethermancerSepethrea.lua"/>
+<Script file="Mechanar\PathaleontheCalculator.lua"/>
+
+<!-- The Botanica -->
+<Script file="Botanica\CommanderSarannis.lua"/>
+<Script file="Botanica\HighBotanistFreywinn.lua"/>
+<Script file="Botanica\ThorngrintheTender.lua"/>
+<Script file="Botanica\Laj.lua"/>
+<Script file="Botanica\WarpSplinter.lua"/>
+
+<!-- The Arcatraz -->
+<Script file="Arcatraz\ZerekeththeUnbound.lua"/>
+<Script file="Arcatraz\DalliahtheDoomsayer.lua"/>
+<Script file="Arcatraz\Wrath-ScryerSoccothrates.lua"/>
+<Script file="Arcatraz\HarbingerSkyriss.lua"/>
+
+<!-- Magisters' Terrace -->
+<Script file="MagistersTerrace\SelinFireheart.lua"/>
+<Script file="MagistersTerrace\Vexallus.lua"/>
+<Script file="MagistersTerrace\PriestessDelrissa.lua"/>
+<Script file="MagistersTerrace\KaelthasSunstrider.lua"/>
+
+<!-- Old Hillsbrad Foothills -->
+<Script file="OldHillsbrad\LieutenantDrake.lua"/>
+
+<!-- The Black Morass -->
+<Script file="BlackMorass\ChronoLordDeja.lua"/>
+<Script file="BlackMorass\Temporus.lua"/>
+<Script file="BlackMorass\Aeonus.lua"/>
+
+<!-- ============ Vanilla raids ============ -->
+
+<!-- Molten Core -->
+<Script file="MoltenCore\Lucifron.lua"/>
+<Script file="MoltenCore\Magmadar.lua"/>
+<Script file="MoltenCore\Gehennas.lua"/>
+<Script file="MoltenCore\Garr.lua"/>
+<Script file="MoltenCore\BaronGeddon.lua"/>
+<Script file="MoltenCore\Shazzrah.lua"/>
+<Script file="MoltenCore\SulfuronHarbinger.lua"/>
+<Script file="MoltenCore\GolemaggtheIncinerator.lua"/>
+<Script file="MoltenCore\MajordomoExecutus.lua"/>
+<Script file="MoltenCore\Ragnaros.lua"/>
+
+<!-- Onyxia's Lair -->
+<Script file="OnyxiasLair\Onyxia.lua"/>
+
+<!-- Zul'Gurub -->
+<Script file="ZulGurub\HighPriestVenoxis.lua"/>
+<Script file="ZulGurub\HighPriestessJeklik.lua"/>
+<Script file="ZulGurub\HighPriestessMarli.lua"/>
+<Script file="ZulGurub\HighPriestThekal.lua"/>
+<Script file="ZulGurub\HighPriestessArlokk.lua"/>
+<Script file="ZulGurub\BloodlordMandokir.lua"/>
+<Script file="ZulGurub\Gahzranka.lua"/>
+<Script file="ZulGurub\JindotheHexxer.lua"/>
+<Script file="ZulGurub\Hakkar.lua"/>
+<Script file="ZulGurub\Grilek.lua"/>
+<Script file="ZulGurub\Hazzarah.lua"/>
+<Script file="ZulGurub\Renataki.lua"/>
+<Script file="ZulGurub\Wushoolay.lua"/>
+
+<!-- ============ Vanilla dungeons ============ -->
+
+<!-- Ragefire Chasm -->
+<Script file="RagefireChasm\Oggleflint.lua"/>
+<Script file="RagefireChasm\TaragamantheHungerer.lua"/>
+<Script file="RagefireChasm\JergoshtheInvoker.lua"/>
+<Script file="RagefireChasm\Bazzalan.lua"/>
+
+<!-- Wailing Caverns -->
+<Script file="WailingCaverns\LadyAnacondra.lua"/>
+<Script file="WailingCaverns\LordCobrahn.lua"/>
+<Script file="WailingCaverns\Kresh.lua"/>
+<Script file="WailingCaverns\LordPythas.lua"/>
+<Script file="WailingCaverns\Skum.lua"/>
+<Script file="WailingCaverns\LordSerpentis.lua"/>
+<Script file="WailingCaverns\VerdantheEverliving.lua"/>
+<Script file="WailingCaverns\MutanustheDevourer.lua"/>
+
+<!-- The Deadmines -->
+<Script file="Deadmines\RhahkZor.lua"/>
+<Script file="Deadmines\MinerJohnson.lua"/>
+<Script file="Deadmines\Sneed.lua"/>
+<Script file="Deadmines\Gilnid.lua"/>
+<Script file="Deadmines\MrSmite.lua"/>
+<Script file="Deadmines\CaptainGreenskin.lua"/>
+<Script file="Deadmines\EdwinVanCleef.lua"/>
+<Script file="Deadmines\Cookie.lua"/>
+
+<!-- Shadowfang Keep -->
+<Script file="ShadowfangKeep\Rethilgore.lua"/>
+<Script file="ShadowfangKeep\RazorclawtheButcher.lua"/>
+<Script file="ShadowfangKeep\BaronSilverlaine.lua"/>
+<Script file="ShadowfangKeep\CommanderSpringvale.lua"/>
+<Script file="ShadowfangKeep\OdotheBlindwatcher.lua"/>
+<Script file="ShadowfangKeep\FenrustheDevourer.lua"/>
+<Script file="ShadowfangKeep\WolfMasterNandos.lua"/>
+<Script file="ShadowfangKeep\ArchmageArugal.lua"/>
+
+<!-- Blackfathom Deeps -->
+<Script file="BlackfathomDeeps\Ghamoo-ra.lua"/>
+<Script file="BlackfathomDeeps\LadySarevess.lua"/>
+<Script file="BlackfathomDeeps\Gelihast.lua"/>
+<Script file="BlackfathomDeeps\LorgusJett.lua"/>
+<Script file="BlackfathomDeeps\BaronAquanis.lua"/>
+<Script file="BlackfathomDeeps\TwilightLordKelris.lua"/>
+<Script file="BlackfathomDeeps\Akumai.lua"/>
+
+<!-- The Stockade -->
+<Script file="TheStockade\TargorrtheDread.lua"/>
+<Script file="TheStockade\KamDeepfury.lua"/>
+<Script file="TheStockade\Hamhock.lua"/>
+<Script file="TheStockade\BazilThredd.lua"/>
+<Script file="TheStockade\DextrenWard.lua"/>
+<Script file="TheStockade\BruegalIronknuckle.lua"/>
+
+<!-- Gnomeregan -->
+<Script file="Gnomeregan\Grubbis.lua"/>
+<Script file="Gnomeregan\ViscousFallout.lua"/>
+<Script file="Gnomeregan\Electrocutioner6000.lua"/>
+<Script file="Gnomeregan\CrowdPummeler9-60.lua"/>
+<Script file="Gnomeregan\MekgineerThermaplugg.lua"/>
+
+<!-- Razorfen Kraul -->
+<Script file="RazorfenKraul\Roogug.lua"/>
+<Script file="RazorfenKraul\AggemThorncurse.lua"/>
+<Script file="RazorfenKraul\DeathSpeakerJargba.lua"/>
+<Script file="RazorfenKraul\OverlordRamtusk.lua"/>
+<Script file="RazorfenKraul\AgathelostheRaging.lua"/>
+<Script file="RazorfenKraul\CharlgaRazorflank.lua"/>
+
+<!-- Scarlet Monastery -->
+<Script file="ScarletMonastery\InterrogatorVishas.lua"/>
+<Script file="ScarletMonastery\BloodmageThalnos.lua"/>
+<Script file="ScarletMonastery\HoundmasterLoksey.lua"/>
+<Script file="ScarletMonastery\ArcanistDoan.lua"/>
+<Script file="ScarletMonastery\Herod.lua"/>
+<Script file="ScarletMonastery\ScarletCommanderMograine.lua"/>
+<Script file="ScarletMonastery\HighInquisitorWhitemane.lua"/>
+
+<!-- Razorfen Downs -->
+<Script file="RazorfenDowns\Tutenkash.lua"/>
+<Script file="RazorfenDowns\MordreshFireEye.lua"/>
+<Script file="RazorfenDowns\Glutton.lua"/>
+<Script file="RazorfenDowns\AmnennartheColdbringer.lua"/>
+
+<!-- Uldaman -->
+<Script file="Uldaman\Revelosh.lua"/>
+<Script file="Uldaman\Ironaya.lua"/>
+<Script file="Uldaman\AncientStoneKeeper.lua"/>
+<Script file="Uldaman\GalgannFirehammer.lua"/>
+<Script file="Uldaman\Grimlok.lua"/>
+<Script file="Uldaman\Archaedas.lua"/>
+
+<!-- Maraudon -->
+<Script file="Maraudon\Noxxion.lua"/>
+<Script file="Maraudon\Razorlash.lua"/>
+<Script file="Maraudon\LordVyletongue.lua"/>
+<Script file="Maraudon\CelebrastheCursed.lua"/>
+<Script file="Maraudon\Landslide.lua"/>
+<Script file="Maraudon\TinkererGizlock.lua"/>
+<Script file="Maraudon\Rotgrip.lua"/>
+<Script file="Maraudon\PrincessTheradras.lua"/>
+
+<!-- Zul'Farrak -->
+<Script file="ZulFarrak\Antusul.lua"/>
+<Script file="ZulFarrak\ThekatheMartyr.lua"/>
+<Script file="ZulFarrak\WitchDoctorZumrah.lua"/>
+<Script file="ZulFarrak\NekrumGutchewer.lua"/>
+<Script file="ZulFarrak\ShadowpriestSezzziz.lua"/>
+<Script file="ZulFarrak\SergeantBly.lua"/>
+<Script file="ZulFarrak\HydromancerVelratha.lua"/>
+<Script file="ZulFarrak\ChiefUkorzSandscalp.lua"/>
+<Script file="ZulFarrak\Gahzrilla.lua"/>
+
+<!-- The Temple of Atal'Hakkar -->
+<Script file="SunkenTemple\Atalalarion.lua"/>
+<Script file="SunkenTemple\JammalantheProphet.lua"/>
+<Script file="SunkenTemple\OgomtheWretched.lua"/>
+<Script file="SunkenTemple\Dreamscythe.lua"/>
+<Script file="SunkenTemple\Weaver.lua"/>
+<Script file="SunkenTemple\Morphaz.lua"/>
+<Script file="SunkenTemple\Hazzas.lua"/>
+<Script file="SunkenTemple\ShadeofEranikus.lua"/>
+
+<!-- Blackrock Depths -->
+<Script file="BlackrockDepths\HighInterrogatorGerstahn.lua"/>
+<Script file="BlackrockDepths\LordRoccor.lua"/>
+<Script file="BlackrockDepths\HoundmasterGrebmar.lua"/>
+<Script file="BlackrockDepths\PyromancerLoregrain.lua"/>
+<Script file="BlackrockDepths\LordIncendius.lua"/>
+<Script file="BlackrockDepths\WarderStilgiss.lua"/>
+<Script file="BlackrockDepths\FineousDarkvire.lua"/>
+<Script file="BlackrockDepths\BaelGar.lua"/>
+<Script file="BlackrockDepths\GeneralAngerforge.lua"/>
+<Script file="BlackrockDepths\GolemLordArgelmach.lua"/>
+<Script file="BlackrockDepths\HurleyBlackbreath.lua"/>
+<Script file="BlackrockDepths\Phalanx.lua"/>
+<Script file="BlackrockDepths\PluggerSpazzring.lua"/>
+<Script file="BlackrockDepths\AmbassadorFlamelash.lua"/>
+<Script file="BlackrockDepths\Magmus.lua"/>
+<Script file="BlackrockDepths\EmperorDagranThaurissan.lua"/>
+
+<!-- Lower Blackrock Spire -->
+<Script file="LowerBlackrockSpire\HighlordOmokk.lua"/>
+<Script file="LowerBlackrockSpire\ShadowHunterVoshgajin.lua"/>
+<Script file="LowerBlackrockSpire\WarMasterVoone.lua"/>
+<Script file="LowerBlackrockSpire\MotherSmolderweb.lua"/>
+<Script file="LowerBlackrockSpire\UrokDoomhowl.lua"/>
+<Script file="LowerBlackrockSpire\QuartermasterZigris.lua"/>
+<Script file="LowerBlackrockSpire\GizrultheSlavener.lua"/>
+<Script file="LowerBlackrockSpire\Halycon.lua"/>
+<Script file="LowerBlackrockSpire\OverlordWyrmthalak.lua"/>
+
+<!-- Upper Blackrock Spire -->
+<Script file="UpperBlackrockSpire\PyroguardEmberseer.lua"/>
+<Script file="UpperBlackrockSpire\SolakarFlamewreath.lua"/>
+<Script file="UpperBlackrockSpire\GoralukAnvilcrack.lua"/>
+<Script file="UpperBlackrockSpire\JedRunewatcher.lua"/>
+<Script file="UpperBlackrockSpire\WarchiefRendBlackhand.lua"/>
+<Script file="UpperBlackrockSpire\Gyth.lua"/>
+<Script file="UpperBlackrockSpire\TheBeast.lua"/>
+<Script file="UpperBlackrockSpire\GeneralDrakkisath.lua"/>
+
+<!-- Dire Maul -->
+<Script file="DireMaul\ZevrimThornhoof.lua"/>
+<Script file="DireMaul\Hydrospawn.lua"/>
+<Script file="DireMaul\Lethtendris.lua"/>
+<Script file="DireMaul\Pusillin.lua"/>
+<Script file="DireMaul\AlzzintheWildshaper.lua"/>
+<Script file="DireMaul\TendrisWarpwood.lua"/>
+<Script file="DireMaul\IllyannaRavenoak.lua"/>
+<Script file="DireMaul\MagisterKalendris.lua"/>
+<Script file="DireMaul\Immolthar.lua"/>
+<Script file="DireMaul\PrinceTortheldrin.lua"/>
+<Script file="DireMaul\GuardMoldar.lua"/>
+<Script file="DireMaul\StomperKreeg.lua"/>
+<Script file="DireMaul\GuardFengus.lua"/>
+<Script file="DireMaul\GuardSlipkik.lua"/>
+<Script file="DireMaul\CaptainKromcrush.lua"/>
+<Script file="DireMaul\ChoRushtheObserver.lua"/>
+<Script file="DireMaul\KingGordok.lua"/>
+
+<!-- Stratholme -->
+<Script file="Stratholme\HearthsingerForresten.lua"/>
+<Script file="Stratholme\TheUnforgiven.lua"/>
+<Script file="Stratholme\TimmytheCruel.lua"/>
+<Script file="Stratholme\MalortheZealous.lua"/>
+<Script file="Stratholme\CannonMasterWilley.lua"/>
+<Script file="Stratholme\ArchivistGalford.lua"/>
+<Script file="Stratholme\Balnazzar.lua"/>
+<Script file="Stratholme\MagistrateBarthilas.lua"/>
+<Script file="Stratholme\Nerubenkan.lua"/>
+<Script file="Stratholme\MalekithePallid.lua"/>
+<Script file="Stratholme\BaronessAnastari.lua"/>
+<Script file="Stratholme\RamsteintheGorger.lua"/>
+<Script file="Stratholme\BaronRivendare.lua"/>
+
+<!-- Scholomance -->
+<Script file="Scholomance\KirtonostheHerald.lua"/>
+<Script file="Scholomance\JandiceBarov.lua"/>
+<Script file="Scholomance\Rattlegore.lua"/>
+<Script file="Scholomance\MardukBlackpool.lua"/>
+<Script file="Scholomance\Vectus.lua"/>
+<Script file="Scholomance\RasFrostwhisper.lua"/>
+<Script file="Scholomance\InstructorMalicia.lua"/>
+<Script file="Scholomance\DoctorTheolenKrastinov.lua"/>
+<Script file="Scholomance\LorekeeperPolkelt.lua"/>
+<Script file="Scholomance\TheRavenian.lua"/>
+<Script file="Scholomance\LordAlexeiBarov.lua"/>
+<Script file="Scholomance\LadyIlluciaBarov.lua"/>
+<Script file="Scholomance\DarkmasterGandling.lua"/>
+
+</Ui>

@@ -1,0 +1,7 @@
+## Interface: 20400
+## Title: Raid Swap
+## Notes: Quickly move and swap raid members between subgroups
+## Author: Made with ♥ for the players by the Moonwell team
+## SavedVariablesPerCharacter: RaidSwapDB, RaidSwapMoonwell
+MoonwellGate.lua
+RaidSwap.lua

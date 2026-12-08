@@ -1,0 +1,13 @@
+## Interface: 20400
+## Title: SoundAlerter
+## Notes: Sound Alerter for enemy used spells (TBC 2.4.3 backport)
+## Author: Made with ♥ for the players by the Moonwell team
+## SavedVariables: sadb
+## Version: 1.1-tbc
+
+SoundAlerter.xml
+
+SoundAlerter.lua
+sponsors.lua
+spellist.lua
+defaults.lua

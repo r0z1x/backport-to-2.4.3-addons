@@ -1,0 +1,16 @@
+## Interface: 20400
+## Title: Details!: Tiny Threat (plugin)
+## Author: Made with ♥ for the players by the Moonwell team
+## Notes: Threat meter plugin, show threat for group members in the window. Select it from the Plugin menu in the Orange Cogwheel.
+## DefaultState: Disabled
+## RequiredDeps: Details
+## OptionalDeps: Ace3
+
+#@no-lib-strip@
+embeds.xml
+#@end-no-lib-strip@
+
+enUS.lua
+ptBR.lua
+
+Details_TinyThreat.lua

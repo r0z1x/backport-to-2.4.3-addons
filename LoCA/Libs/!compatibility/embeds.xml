@@ -1,0 +1,19 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!-- SoundAlerter loads only the frame-template half of this compat bundle.
+
+	     compatibility.lua is deliberately NOT loaded here: it redefines global
+	     UnitAura and hooks GetSpellCooldown / IsUsableSpell / IsSpellInRange /
+	     CreateFrame. The client's own !Compatibility addon already provides
+	     UnitAura (with a different signature), and Gladdy loads this same file
+	     -- stacking the hooks twice would wrap each function around itself.
+	     None of it is needed here anyway; SoundAlerter reads auras through
+	     UnitBuff by index.
+
+	     What IS needed: AceGUI's tab and tree containers inherit the
+	     OptionsFrameTabButtonTemplate / OptionsListButtonTemplate frames and
+	     the GameFontHighlightHuge font, none of which exist on 2.4.3. -->
+	<Script file="Constants.lua"/>
+	<Include file="Fonts.xml"/>
+	<Script file="OptionsFrameTemplates.lua"/>
+	<Include file="OptionsFrameTemplates.xml"/>
+</Ui>

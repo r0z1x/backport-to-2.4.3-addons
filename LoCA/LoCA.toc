@@ -1,0 +1,12 @@
+## Interface: 20400
+## Title: Loss of Control Alerter
+## Notes: Shows alerts on loss of control debuffs (TBC 2.4.3 backport)
+## Version: 1.14-tbc
+## Author: Made with ♥ for the players by the Moonwell team
+## DefaultState: Enabled
+## SavedVariables: LoCADB
+
+embeds.xml
+
+LoCA.lua
+Modules\Debuffs.lua

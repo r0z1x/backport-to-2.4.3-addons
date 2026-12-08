@@ -1,0 +1,6 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Script file="Unitframe.lua"/>
+	<Script file="Nameplate.lua"/>
+	<Script file="ArenaPlates.lua"/>
+	<Script file="AuraDurations.lua"/>
+</Ui>

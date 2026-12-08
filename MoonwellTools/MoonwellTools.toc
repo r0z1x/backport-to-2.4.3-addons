@@ -1,0 +1,220 @@
+## Interface: 20400
+## Title: Moonwell Tools
+## Notes: MoonwellRaidAnnouncer (boss mods) + Moonwell Threat Meter merged into one addon, with a shared launcher.
+## Notes-ruRU: MoonwellRaidAnnouncer (босс-моды) и Moonwell Threat Meter, объединённые в один аддон, с общим лаунчером.
+## Author: Made with ♥ for the players by the Moonwell team
+## Version: 3.0
+## SavedVariables: MoonwellToolsDB, MoonwellRaidAnnouncerDB, MoonwellRaidAnnouncerFubarDB, MoonwellThreatMeterDB, MoonwellThreatMeterDefaultProfile, AtlasLootClassicDB, PallyPowerDB, PallyPower_Assignments, PallyPower_NormalAssignments, PallyPower_AuraAssignments, PallyPower_SavedPresets, PallyPower_ChanNames, PallyPowerSmartDB
+## SavedVariablesPerCharacter: character_core_settings, character_player_settings, character_target_settings, character_hunter_settings, character_castbar_settings, character_gcd_settings
+
+#############################################
+# !Compatibility shim (loads FIRST)         #
+#   TBC 2.4.3 API back-ports + LibStub /     #
+#   LibBabble that the parts below rely on.  #
+#   Must precede every other file here.      #
+#############################################
+Compatibility\errorHandler.lua
+Compatibility\api\api.xml
+Compatibility\slashCommands.lua
+
+#############################################
+# MoonwellRaidAnnouncer (boss mods, Ace2)   #
+#############################################
+MoonwellRaidAnnouncer\embeds.xml
+MoonwellRaidAnnouncer\LoadOnDemand.lua
+MoonwellRaidAnnouncer\Core.lua
+MoonwellRaidAnnouncer\Prototype.lua
+MoonwellRaidAnnouncer\Options.lua
+MoonwellRaidAnnouncer\modules.xml
+
+#############################################
+# Moonwell Threat Meter (Ace3)              #
+#############################################
+MoonwellThreatMeter\embeds.xml
+MoonwellThreatMeter\Libs\LibFuBarPlugin-3.0\lib.xml
+MoonwellThreatMeter\Localization\enUS.lua
+MoonwellThreatMeter\Localization\ruRU.lua
+MoonwellThreatMeter\Localization\frFR.lua
+MoonwellThreatMeter\Localization\deDE.lua
+MoonwellThreatMeter\Localization\koKR.lua
+MoonwellThreatMeter\Localization\zhCN.lua
+MoonwellThreatMeter\Localization\zhTW.lua
+MoonwellThreatMeter\Localization\esES.lua
+MoonwellThreatMeter\MoonwellThreatMeter.lua
+MoonwellThreatMeter\Options.lua
+MoonwellThreatMeter\Frame.lua
+MoonwellThreatMeter\Bar.lua
+MoonwellThreatMeter\Media.lua
+MoonwellThreatMeter\Skins.lua
+MoonwellThreatMeter\Config.lua
+MoonwellThreatMeter\ModuleBase.lua
+MoonwellThreatMeter\PulloutBase.lua
+MoonwellThreatMeter\Modules\SingleTarget\module.xml
+MoonwellThreatMeter\Modules\AOE\module.xml
+MoonwellThreatMeter\Modules\Healer\module.xml
+MoonwellThreatMeter\Modules\Overview\module.xml
+MoonwellThreatMeter\Cleanup.lua
+
+#############################################
+# WeaponSwingTimer (server-driven swing/cast)#
+#############################################
+WeaponSwingTimer\WeaponSwingTimer_Compat.lua
+WeaponSwingTimer\localization.lua
+WeaponSwingTimer\WeaponSwingTimer_ranged_DB.lua
+WeaponSwingTimer\WeaponSwingTimer_Utils.lua
+WeaponSwingTimer\WeaponSwingTimer_Player.lua
+WeaponSwingTimer\WeaponSwingTimer_Target.lua
+WeaponSwingTimer\WeaponSwingTimer_Castbar.lua
+WeaponSwingTimer\WeaponSwingTimer_Hunter.lua
+WeaponSwingTimer\WeaponSwingTimer_GCD.lua
+WeaponSwingTimer\WeaponSwingTimer_Config.lua
+WeaponSwingTimer\WeaponSwingTimer_Core.lua
+WeaponSwingTimer\WeaponSwingTimer_MoonwellServer.lua
+
+#############################################
+# Hub / launcher                            #
+#############################################
+#############################################
+# AtlasLootClassic (loot browser)           #
+#############################################
+AtlasLootClassic\Compat_243.lua
+AtlasLootClassic\Compat_Templates.xml
+AtlasLootClassic\embeds.xml
+AtlasLootClassic\Init.lua
+AtlasLootClassic\Constants.lua
+AtlasLootClassic\db.lua
+AtlasLootClassic\Locales\Locales.xml
+AtlasLootClassic\AtlasLoot.xml
+AtlasLootClassic\AtlasLoot.lua
+AtlasLootClassic\Loader.lua
+AtlasLootClassic\Core\SlashCommands.lua
+AtlasLootClassic\Core\ClickHandler.lua
+AtlasLootClassic\Core\Tooltip.lua
+AtlasLootClassic\Core\ItemInfo.lua
+AtlasLootClassic\Core\TooltipScan.lua
+AtlasLootClassic\Core\ItemQuery.lua
+AtlasLootClassic\Core\ItemString.lua
+AtlasLootClassic\Core\TargetScan.lua
+AtlasLootClassic\MiniMapButton.lua
+AtlasLootClassic\Data\Token.lua
+AtlasLootClassic\Data\Profession.lua
+AtlasLootClassic\Data\Recipe.lua
+AtlasLootClassic\Data\Mount.lua
+AtlasLootClassic\Data\ContentPhase.lua
+AtlasLootClassic\Data\Droprate.lua
+AtlasLootClassic\Data\AutoSelect.lua
+AtlasLootClassic\Data\Requirements.lua
+AtlasLootClassic\Data\ClassFilter.lua
+AtlasLootClassic\Data\ItemSet.lua
+AtlasLootClassic\Data\VendorPrice.lua
+AtlasLootClassic\ItemDB\ItemDB.lua
+AtlasLootClassic\ItemDB\SoundData.lua
+AtlasLootClassic\Button\Button.lua
+AtlasLootClassic\Button\Item_type.lua
+AtlasLootClassic\Button\Link_type.lua
+AtlasLootClassic\Button\Profession_type.lua
+AtlasLootClassic\Button\Dummy_type.lua
+AtlasLootClassic\Button\Faction_type.lua
+AtlasLootClassic\Button\Set_type.lua
+AtlasLootClassic\Button\Extra_Price_type.lua
+AtlasLootClassic\GUI\GUI.xml
+AtlasLootClassic\GUI\GUI.lua
+AtlasLootClassic\GUI\Template_CheckBox.lua
+AtlasLootClassic\GUI\Template_Button.lua
+AtlasLootClassic\GUI\Template_Select.lua
+AtlasLootClassic\GUI\Template_DropDown.lua
+AtlasLootClassic\GUI\Template_TextWithBg.lua
+AtlasLootClassic\GUI\Template_Model.lua
+AtlasLootClassic\GUI\ItemFrame.lua
+AtlasLootClassic\GUI\ModelFrame.lua
+AtlasLootClassic\GUI\SoundFrame.lua
+AtlasLootClassic\Addons\Addons.lua
+AtlasLootClassic\Addons\Sources.lua
+AtlasLootClassic\Addons\Favourites.lua
+AtlasLootClassic\Addons\Favourites_GUI.lua
+AtlasLootClassic\Addons\LootFrameFavourites.lua
+AtlasLootClassic\AtlasLootClassic_Data\core.lua
+AtlasLootClassic\AtlasLootClassic_Data\locales.lua
+AtlasLootClassic\AtlasLootClassic_Data\items.lua
+AtlasLootClassic\AtlasLootClassic_Data\source.lua
+AtlasLootClassic\AtlasLootClassic_Data\source-tbc.lua
+AtlasLootClassic\AtlasLootClassic_DungeonsAndRaids\Locales\Locales.xml
+AtlasLootClassic\AtlasLootClassic_DungeonsAndRaids\data.lua
+AtlasLootClassic\AtlasLootClassic_DungeonsAndRaids\data-tbc.lua
+AtlasLootClassic\AtlasLootClassic_DungeonsAndRaids\droprate.lua
+AtlasLootClassic\AtlasLootClassic_Crafting\Locales\Locales.xml
+AtlasLootClassic\AtlasLootClassic_Crafting\data.lua
+AtlasLootClassic\AtlasLootClassic_Crafting\data-tbc.lua
+AtlasLootClassic\AtlasLootClassic_Factions\Locales\Locales.xml
+AtlasLootClassic\AtlasLootClassic_Factions\data.lua
+AtlasLootClassic\AtlasLootClassic_Factions\data-tbc.lua
+AtlasLootClassic\AtlasLootClassic_PvP\Locales\Locales.xml
+AtlasLootClassic\AtlasLootClassic_PvP\data.lua
+AtlasLootClassic\AtlasLootClassic_PvP\data-tbc.lua
+AtlasLootClassic\AtlasLootClassic_Collections\Locales\Locales.xml
+AtlasLootClassic\AtlasLootClassic_Collections\data.lua
+
+#############################################
+# PallyPower compat shims (LOAD LATE)       #
+#   compatExt overrides GetSpellInfo/       #
+#   GetSpellSubtext/UnitClassBase globally.  #
+#   The modules above capture GetSpellInfo   #
+#   as a load-time upvalue, so these MUST    #
+#   load AFTER them (native format preserved #
+#   for AtlasLoot/ThreatMeter/RaidAnnouncer) #
+#   and only PallyPower/Smart, which load    #
+#   below, see the retail-shaped overrides.  #
+#   templates.xml adds OptionsBaseCheck-     #
+#   ButtonTemplate (Cata+; absent on 2.4.3). #
+#############################################
+Compatibility\api\compatExt.lua
+Compatibility\api\templates.xml
+
+#############################################
+# PallyPower (raid paladin blessings)       #
+#############################################
+PallyPower\embeds.xml
+PallyPower\locale\enUS.lua
+PallyPower\locale\ruRU.lua
+PallyPower\locale\deDE.lua
+PallyPower\locale\frFR.lua
+PallyPower\locale\koKR.lua
+PallyPower\locale\esES.lua
+PallyPower\locale\esMX.lua
+PallyPower\locale\ptBR.lua
+PallyPower\locale\zhCN.lua
+PallyPower\locale\zhTW.lua
+PallyPower\PallyPower.lua
+PallyPower\PallyPowerValues.lua
+PallyPower\PallyPowerOptions.lua
+PallyPower\PallyPower_TBC.xml
+
+#############################################
+# PallyPower SmartAssign (spec-aware auto)  #
+#   LibClassicInspector + LibDetours are    #
+#   intentionally NOT loaded: they are      #
+#   Classic-only and LCI detours the very   #
+#   NotifyInspect / INSPECT_TALENT_READY    #
+#   path InspectEngine.lua drives natively  #
+#   on 8606 — loading them conflicts.       #
+#############################################
+PallyPowerSmart\Core.lua
+PallyPowerSmart\Rules.lua
+PallyPowerSmart\SpecRegistry.lua
+PallyPowerSmart\Heuristics.lua
+PallyPowerSmart\InspectEngine.lua
+PallyPowerSmart\Broadcast.lua
+PallyPowerSmart\PriorityPanel.lua
+PallyPowerSmart\InfoPanel.lua
+PallyPowerSmart\HistoryLog.lua
+PallyPowerSmart\BlessingReport.lua
+PallyPowerSmart\SpecPanel.lua
+PallyPowerSmart\DebugPanel.lua
+PallyPowerSmart\OverrideBadges.lua
+PallyPowerSmart\Assigner.lua
+PallyPowerSmart\UI.lua
+
+#############################################
+# Hub / launcher                            #
+#############################################
+MoonwellTools.lua

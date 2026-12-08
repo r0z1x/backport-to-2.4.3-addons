@@ -1,0 +1,28 @@
+## Interface: 20505
+## Title: PallyPower SmartAssign
+## Notes: Spec/role-aware blessing auto-assignment for PallyPower
+## Version: 0.12.0
+## DefaultState: enabled
+## Dependencies: PallyPower
+## SavedVariables: PallyPowerSmartDB
+## X-Category: Paladin
+## X-Curse-Project-ID: 1577128
+
+Libs\LibDetours-1.0\LibDetours-1.0.lua
+Libs\LibClassicInspector\LibClassicInspector.lua
+
+Core.lua
+Rules.lua
+SpecRegistry.lua
+Heuristics.lua
+InspectEngine.lua
+Broadcast.lua
+PriorityPanel.lua
+InfoPanel.lua
+HistoryLog.lua
+BlessingReport.lua
+SpecPanel.lua
+DebugPanel.lua
+OverrideBadges.lua
+Assigner.lua
+UI.lua

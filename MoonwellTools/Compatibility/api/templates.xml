@@ -1,0 +1,73 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!--
+		OptionsBaseCheckButtonTemplate does not exist on 2.4.3 (8606); it was
+		introduced in the Cataclysm options refactor (4.0). Addons that inherit
+		it (PallyPower, PallyPowerSmart) end up with a check button that has no
+		checked/highlight textures, so it renders greyed-out / "inactive" and a
+		click produces no visible toggle. Define it here as a thin virtual
+		template over the native UICheckButtonTemplate (present on 2.4.3), sized
+		to the ~20px options checkbox the callers expect.
+	-->
+	<CheckButton name="OptionsBaseCheckButtonTemplate" inherits="UICheckButtonTemplate" virtual="true">
+		<Size>
+			<AbsDimension x="20" y="20"/>
+		</Size>
+	</CheckButton>
+
+	<!--
+		OptionsListButtonTemplate is likewise absent on 2.4.3 (8606) — AceGUI-3.0's
+		TreeGroup widget inherits it for every tree node (CreateButton), so any
+		AceConfigDialog tree (PallyPower/PallyPowerSmart options, and ElvUI's Ace3
+		skin re-anchoring them) dies with "Couldn't find inherited node
+		OptionsListButtonTemplate". AceGUI only needs the button to expose a `.text`
+		font string and a `.toggle` child button (it drives everything else at
+		runtime), so define a minimal self-contained button. On 2.4.3 the XML parser
+		has no parentKey, so `.text`/`.toggle` are wired up in Lua OnLoad instead.
+	-->
+	<Button name="OptionsListButtonTemplate" virtual="true">
+		<Size>
+			<AbsDimension x="175" y="18"/>
+		</Size>
+		<Frames>
+			<Button name="$parentToggle">
+				<Size>
+					<AbsDimension x="14" y="14"/>
+				</Size>
+				<Anchors>
+					<Anchor point="RIGHT">
+						<Offset>
+							<AbsDimension x="-2" y="0"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnLoad>
+						self:GetParent().toggle = self;
+					</OnLoad>
+				</Scripts>
+				<NormalTexture file="Interface\Buttons\UI-PlusButton-UP"/>
+				<PushedTexture file="Interface\Buttons\UI-PlusButton-DOWN"/>
+				<HighlightTexture file="Interface\Buttons\UI-PlusButton-Hilight" alphaMode="ADD"/>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnLoad>
+				self.text = self:GetFontString();
+				self.highlight = self:GetHighlightTexture();
+				-- Retail's OptionsListButton_OnLoad registers right-click; without it
+				-- the button's OnClick only fires on LeftButton, so WeakAuras' aura
+				-- right-click context menu never opens. Register both here.
+				self:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+			</OnLoad>
+		</Scripts>
+		<ButtonText name="$parentText" justifyH="LEFT"/>
+		<NormalFont inherits="GameFontNormal"/>
+		<HighlightFont inherits="GameFontHighlight"/>
+		<HighlightTexture file="Interface\QuestFrame\UI-QuestLogTitleHighlight" alphaMode="ADD">
+			<Anchors>
+				<Anchor point="TOPLEFT"/>
+				<Anchor point="BOTTOMRIGHT"/>
+			</Anchors>
+		</HighlightTexture>
+	</Button>
+</Ui>

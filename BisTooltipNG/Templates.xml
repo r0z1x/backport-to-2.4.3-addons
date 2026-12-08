@@ -1,0 +1,81 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!--
+		2.4.3 CreateFrame() raises a Lua error on an unknown inherited template,
+		so every retail template the embedded libraries inherit is defined here.
+	-->
+
+	<!--
+		BackdropTemplate exists only on clients >= 9.0; the embedded AceGUI-3.0
+		widgets inherit it. On 2.4.3 every frame has a native SetBackdrop, so an
+		empty virtual template is all those CreateFrame calls need.
+	-->
+	<Frame name="BackdropTemplate" virtual="true"/>
+
+	<!--
+		DialogBorderOpaqueTemplate (9.0+): AceConfigDialog-3.0 creates its confirm
+		popup with it while the library file loads; without it the file aborts
+		half-way and AddToBlizOptions is never defined. Opaque dialog backdrop.
+	-->
+	<Frame name="DialogBorderOpaqueTemplate" virtual="true">
+		<Backdrop bgFile="Interface\DialogFrame\UI-DialogBox-Background" edgeFile="Interface\DialogFrame\UI-DialogBox-Border" tile="true">
+			<EdgeSize>
+				<AbsValue val="32"/>
+			</EdgeSize>
+			<TileSize>
+				<AbsValue val="32"/>
+			</TileSize>
+			<BackgroundInsets>
+				<AbsInset left="11" right="12" top="12" bottom="11"/>
+			</BackgroundInsets>
+		</Backdrop>
+	</Frame>
+
+	<!--
+		OptionsListButtonTemplate (4.0+): AceGUI-3.0 TreeGroup inherits it for
+		every tree node. AceGUI only needs a `.text` font string and a `.toggle`
+		child button; 2.4.3 XML has no parentKey, so both are wired in OnLoad.
+	-->
+	<Button name="OptionsListButtonTemplate" virtual="true">
+		<Size>
+			<AbsDimension x="175" y="18"/>
+		</Size>
+		<Frames>
+			<Button name="$parentToggle">
+				<Size>
+					<AbsDimension x="14" y="14"/>
+				</Size>
+				<Anchors>
+					<Anchor point="RIGHT">
+						<Offset>
+							<AbsDimension x="-2" y="0"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnLoad>
+						this:GetParent().toggle = this;
+					</OnLoad>
+				</Scripts>
+				<NormalTexture file="Interface\Buttons\UI-PlusButton-UP"/>
+				<PushedTexture file="Interface\Buttons\UI-PlusButton-DOWN"/>
+				<HighlightTexture file="Interface\Buttons\UI-PlusButton-Hilight" alphaMode="ADD"/>
+			</Button>
+		</Frames>
+		<Scripts>
+			<OnLoad>
+				this.text = this:GetFontString();
+				this.highlight = this:GetHighlightTexture();
+				this:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+			</OnLoad>
+		</Scripts>
+		<ButtonText name="$parentText" justifyH="LEFT"/>
+		<NormalFont inherits="GameFontNormal"/>
+		<HighlightFont inherits="GameFontHighlight"/>
+		<HighlightTexture file="Interface\QuestFrame\UI-QuestLogTitleHighlight" alphaMode="ADD">
+			<Anchors>
+				<Anchor point="TOPLEFT"/>
+				<Anchor point="BOTTOMRIGHT"/>
+			</Anchors>
+		</HighlightTexture>
+	</Button>
+</Ui>

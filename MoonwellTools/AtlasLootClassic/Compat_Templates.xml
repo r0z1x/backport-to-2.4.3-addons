@@ -1,0 +1,39 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!--
+		2.4.3 backport: the bundled (BCC) AceGUI-3.0 creates frames with the
+		"BackdropTemplate" template, which only exists on clients >= 9.0. On
+		2.4.3 every frame already has a native SetBackdrop method, so an empty
+		virtual template is all that is required for those CreateFrame calls to
+		succeed. (Core code guards on _G.BackdropTemplateMixin and is unaffected;
+		this template exists purely for the unguarded library calls.)
+	-->
+	<Frame name="BackdropTemplate" virtual="true"/>
+	<!--
+		DialogBorderOpaqueTemplate exists only on clients >= 9.0 (used by the
+		bundled AceConfigDialog-3.0). An empty virtual template lets the
+		CreateFrame call succeed; the config window simply renders without the
+		retail opaque border (cosmetic only).
+	-->
+	<Frame name="DialogBorderOpaqueTemplate" virtual="true"/>
+	<!-- Info "(i)" button template referenced by the main GUI title bar. -->
+	<Button name="UIPanelInfoButton" virtual="true"/>
+	<!--
+		SearchBoxTemplate (added ~4.x). Minimal working EditBox: a font so text
+		renders, and OnEscapePressed/OnEditFocusLost so focus can be released
+		(critical - without it the search box traps keyboard input and the
+		player cannot type in chat). No clearButton child (the Lua guards it).
+	-->
+	<EditBox name="SearchBoxTemplate" virtual="true" autoFocus="false">
+		<FontString inherits="ChatFontNormal"/>
+		<Scripts>
+			<OnEscapePressed>
+				self:ClearFocus()
+			</OnEscapePressed>
+			<OnEditFocusLost>
+				self:HighlightText(0, 0)
+			</OnEditFocusLost>
+		</Scripts>
+	</EditBox>
+	<!-- Model preview template used by the Favourites window (empty stub). -->
+	<Frame name="ModelWithControlsTemplate" virtual="true"/>
+</Ui>

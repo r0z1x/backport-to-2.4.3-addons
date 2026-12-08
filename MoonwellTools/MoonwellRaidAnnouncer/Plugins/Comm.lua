@@ -1,0 +1,85 @@
+﻿assert(MoonwellRaidAnnouncer, "MoonwellRaidAnnouncer not found!")
+
+------------------------------
+--      Are you local?      --
+------------------------------
+
+local throt, times = {}, {}
+local playerName = nil
+
+local coreSyncs = {
+	BossEngaged = 5,
+	BossDeath = 5,
+	MultiBossDeath = 5,
+}
+
+----------------------------------
+--      Module Declaration      --
+----------------------------------
+
+local plugin = MoonwellRaidAnnouncer:NewModule("Comm")
+plugin.revision = tonumber(("$Revision: 4488 $"):sub(12, -3))
+
+------------------------------
+--      Initialization      --
+------------------------------
+
+function plugin:OnRegister()
+	playerName = UnitName("player")
+
+	for k, v in pairs(coreSyncs) do
+		self:MoonwellRaidAnnouncer_ThrottleSync(k, v)
+	end
+end
+
+function plugin:OnEnable()
+	self:RegisterEvent("CHAT_MSG_ADDON")
+	self:RegisterEvent("MoonwellRaidAnnouncer_SendSync")
+	self:RegisterEvent("MoonwellRaidAnnouncer_ThrottleSync")
+end
+
+------------------------------
+--      Event Handlers      --
+------------------------------
+
+function plugin:CHAT_MSG_ADDON(prefix, message, type, sender)
+	if prefix ~= "MoonwellRaidAnnouncer" or ( type ~= "RAID" and type ~= "PARTY" ) then
+		return
+	end
+
+	local sync, rest = select(3, message:find("(%S+)%s*(.*)$"))
+	if not sync then return end
+
+	if throt[sync] == nil then throt[sync] = 1 end
+	if throt[sync] == 0 or not times[sync] or (times[sync] + throt[sync]) <= GetTime() then
+		self:TriggerEvent("MoonwellRaidAnnouncer_RecvSync", sync, rest, sender)
+		times[sync] = GetTime()
+	end
+end
+
+function plugin:MoonwellRaidAnnouncer_SendSync(msg)
+	local sync, rest = select(3, msg:find("(%S+)%s*(.*)$"))
+
+	if not sync then return end
+
+	if throt[sync] == nil then throt[sync] = 1 end
+	if throt[sync] == 0 or not times[sync] or (times[sync] + throt[sync]) <= GetTime() then	
+		times[sync] = GetTime()
+		SendAddonMessage("MoonwellRaidAnnouncer", msg, "RAID")
+		self:TriggerEvent("MoonwellRaidAnnouncer_RecvSync", sync, rest, playerName)
+	end
+end
+
+function plugin:MoonwellRaidAnnouncer_ThrottleSync(msg, ...)
+	if type(msg) == "number" then
+		for i = 1, select("#", ...) do
+			throt[(select(i, ...))] = msg
+		end
+	else
+		throt[msg] = select(1, ...)
+	end
+end
+
+function plugin:GetThrottleTable() return throt end
+function plugin:GetTimesTable() return times end
+

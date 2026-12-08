@@ -1,0 +1,8 @@
+## Interface: 20400
+## Title: Details!: SunderCount (plugin)
+## Author: Made with ♥ for the players by the Moonwell team
+## Notes: Shows who uses Sunder Armor.
+## DefaultState: Disabled
+## RequiredDeps: Details
+
+Details_SunderCount.lua

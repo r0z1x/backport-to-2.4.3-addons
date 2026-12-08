@@ -1,0 +1,9 @@
+## Interface: 20400
+## Title: !Compatibility
+## Notes: Compatibility functions for TBC
+## Version: 1.0
+## Author: Made with ♥ for the players by the Moonwell team
+
+errorHandler.lua
+api\api.xml
+slashCommands.lua

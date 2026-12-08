@@ -1,0 +1,11 @@
+<Bindings>	
+	<Binding name="OMENTOGGLE" description="Toggle the MoonwellThreatMeter window" header="OMEN">
+		MoonwellThreatMeter:Toggle()
+	</Binding>
+	<Binding name="OMENNEXTMODULE" description="Show the next MoonwellThreatMeter module">
+		MoonwellThreatMeter:CycleModule(1)
+	</Binding>
+	<Binding name="OMENPREVMODULE" description="Show the previous MoonwellThreatMeter module">
+		MoonwellThreatMeter:CycleModule(-1)
+	</Binding>
+</Bindings>

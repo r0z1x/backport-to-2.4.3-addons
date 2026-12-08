@@ -1,0 +1,9 @@
+## Interface: 20400
+## Title: ShadowsightTimer
+## Notes: A simple arena Shadow Sight powerup timer.
+## Author: Made with ♥ for the players by the Moonwell team
+## Version: 1.30
+## SavedVariablesPerCharacter: SST_DB
+
+ShadowsightTimer.lua
+timer.lua

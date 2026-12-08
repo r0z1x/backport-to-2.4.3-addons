@@ -1,0 +1,10 @@
+## Interface: 20400
+## Title: Details!: Storage
+## Author: Made with ♥ for the players by the Moonwell team
+## Notes: Stores information for Details! Damage Meter
+## DefaultState: Enabled
+## LoadOnDemand: 1
+## Dependencies: Details
+## SavedVariables: DetailsDataStorage
+
+Details_DataStorage.lua
