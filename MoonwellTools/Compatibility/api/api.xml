@@ -1,6 +1,8 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Include file="templates.xml"/>
 	<Script file="luaAPI.lua"/>
 	<Include file="..\libs\libs.xml"/>
 	<Script file="widgetAPI.lua"/>
 	<Script file="wowAPI.lua"/>
+	<Script file="compatExt.lua"/>
 </Ui>

@@ -568,18 +568,33 @@ do
 			rebuildBookIcons()
 		end
 
+		-- Profession rank names for the Alchemy spells AtlasLoot 4.06 reads through
+		-- GetSpellInfo's rank slot. This wrapper has no other rank source, and a nil
+		-- rank aborts AtlasLoot's loot tables at load (string concatenation).
+		local PROF_RANKS = {
+			[2259] = "Apprentice",
+			[3101] = "Journeyman",
+			[3464] = "Expert",
+			[11611] = "Artisan",
+			[28596] = "Master",
+		}
+
 		function GetSpellInfo(spell)
+			-- AtlasLoot passes spell ids as numeric strings ("12345").
+			spell = tonumber(spell) or spell
 			if type(spell) == "string" then
 				-- ported code calls GetSpellInfo(<name>) expecting name, rank, icon;
 				-- recover the icon via the known name->id map, then the player's
 				-- spellbook (native by-name yields no icon on this core).
 				local id = KNOWN_NAME_TO_ID[spell]
 				local icon = (id and select(2, nativeInfo(id))) or bookIconByName(spell)
-				-- castTime returned as 0 (not nil) so ported `castTime > 0` compares a number.
+				-- castTime returned as 0 (not nil) so ported code doing
+				-- `castTime > 0` compares against a number instead of erroring.
 				return spell, nil, icon, 0, nil, nil
 			end
-			-- non-number (incl. nil, e.g. GetSpellInfo(nil) from a combat-log id this
-			-- core doesn't provide): keep name nil but castTime 0.
+			-- non-number (incl. nil, e.g. GetSpellInfo(nil) from a combat-log
+			-- id that this core doesn't provide): keep name nil but return
+			-- castTime as 0 so ported `castTime > 0` compares a number.
 			if type(spell) ~= "number" then return nil, nil, nil, 0, nil, nil end
 			local name, icon = nativeInfo(spell)
 			if not name then
@@ -587,10 +602,14 @@ do
 			end
 			-- icon fallback via the player's spellbook (own-cast auras).
 			if not icon then icon = bookIconByName(name) end
-			-- name not resolvable: keep name/icon nil but castTime 0.
+			-- name not resolvable: keep name/icon nil (so `if GetSpellInfo(id)`
+			-- checks still fail) but return castTime as 0 so ported code doing
+			-- `castTime > 0` compares against a number instead of erroring.
 			if not name then return nil, nil, nil, 0, nil, nil, spell end
 			-- name, rank, icon, castTime, minRange, maxRange, spellID
-			return name, nil, icon, 0, nil, nil, spell
+			-- castTime returned as 0 (not nil) so ported code doing
+			-- `castTime > 0` compares against a number instead of erroring.
+			return name, PROF_RANKS[spell], icon, 0, nil, nil, spell
 		end
 	end
 
@@ -665,6 +684,15 @@ end
 if not securecallfunction then
 	function securecallfunction(func, ...)
 		return func(...)
+	end
+end
+
+-- strlenutf8: the length of a string in UTF-8 characters. AceDB-3.0 (r33+) measures profile names with
+-- it; a newer AceDB embedded by one addon replaces the older copies of every other through LibStub.
+if not strlenutf8 then
+	function strlenutf8(s)
+		local _, continuation = string.gsub(s, "[\128-\191]", "")
+		return #s - continuation
 	end
 end
 

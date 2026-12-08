@@ -1,7 +1,6 @@
 --[[
 Name: LibBabble-Zone-3.0
 Revision: $Rev: 107 $
-Maintainers: ckknight, nevcairiel, Ackis
 Website: http://www.wowace.com/projects/libbabble-zone-3-0/
 Dependencies: None
 License: MIT

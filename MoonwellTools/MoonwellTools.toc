@@ -14,7 +14,10 @@
 #   Must precede every other file here.      #
 #############################################
 Compatibility\errorHandler.lua
-Compatibility\api\api.xml
+Compatibility\api\luaAPI.lua
+Compatibility\libs\libs.xml
+Compatibility\api\widgetAPI.lua
+Compatibility\api\wowAPI.lua
 Compatibility\slashCommands.lua
 Compatibility\auraTimers.lua
 

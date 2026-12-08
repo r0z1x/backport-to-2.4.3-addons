@@ -1,8 +1,6 @@
 --[[
 Name: LibBabble-Class-3.0
 Revision: $Rev: 50 $
-Author(s): ckknight (ckknight@gmail.com)
-Website: http://ckknight.wowinterface.com/
 Dependencies: None
 License: MIT
 ]]
