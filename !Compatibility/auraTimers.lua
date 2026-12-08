@@ -10,7 +10,11 @@
 	The module keeps these durations and draws them - a cooldown sweep and the seconds left - on the
 	small aura icons of the stock frames, and adds the time left to their tooltips.
 
-	/auratimers [on|off]
+	A raid pullout in the debuff mode shows only the debuffs the player can dispel; the module fills
+	its four icons with all the debuffs of the unit (the dispellable ones first).
+
+	/auratimers [on|off]    the whole module
+	/auratimers all         all debuffs on the raid pullouts / only the dispellable ones, as in stock
 ]]
 
 -- the shim ships both as !Compatibility and inside MoonwellTools: one copy is enough
@@ -170,6 +174,92 @@ local function GetUnitAuras(unit)
 	return guid and feed[strlower(guid)]
 end
 
+local function ShowsAllDebuffs()
+	return not (CompatAuraTimersDB and CompatAuraTimersDB.dispellableOnly)
+end
+
+-- the stock tooltip of the icon asks for the dispellable debuff number <slot>: ask for the one shown
+local function DebuffButton_OnEnter(self)
+	local index = self.compatDebuffIndex
+	local unit = self.compatDebuffUnit
+	if index and unit and GameTooltip:IsOwned(self) then
+		GameTooltip:SetUnitDebuff(unit, index)
+	end
+end
+
+local order = {}
+local MAX_UNIT_DEBUFFS = 40
+
+-- Fills the icons with all the debuffs of the unit: the dispellable ones first, as the stock frame has them
+local function FillAllDebuffs(frameName, unit)
+	local count = 0
+
+	-- the dispellable debuffs, by their place in the full list
+	local wanted, taken = 1, 0
+	local wantedName, _, wantedIcon = UnitDebuff(unit, 1, SHOW_DISPELLABLE_DEBUFFS)
+	for i = 1, MAX_UNIT_DEBUFFS do
+		local name, _, icon = UnitDebuff(unit, i)
+		if not name then break end
+		taken = i
+
+		if wantedName and name == wantedName and icon == wantedIcon then
+			if count < MAX_PARTY_DEBUFFS then
+				count = count + 1
+				order[count] = i
+			end
+			wanted = wanted + 1
+			wantedName, _, wantedIcon = UnitDebuff(unit, wanted, SHOW_DISPELLABLE_DEBUFFS)
+		end
+	end
+
+	-- then the others, in their own order
+	for i = 1, taken do
+		if count >= MAX_PARTY_DEBUFFS then break end
+
+		local listed
+		for k = 1, count do
+			if order[k] == i then
+				listed = true
+				break
+			end
+		end
+		if not listed then
+			count = count + 1
+			order[count] = i
+		end
+	end
+
+	for slot = 1, MAX_PARTY_DEBUFFS do
+		local button = _G[frameName.."Debuff"..slot]
+		if button then
+			local index = slot <= count and order[slot]
+			local name, _, icon, _, debuffType
+			if index then
+				name, _, icon, _, debuffType = UnitDebuff(unit, index)
+			end
+
+			if icon then
+				_G[frameName.."Debuff"..slot.."Icon"]:SetTexture(icon)
+				local color = DebuffTypeColor[debuffType or "none"] or DebuffTypeColor["none"]
+				local border = _G[frameName.."Debuff"..slot.."Border"]
+				border:SetVertexColor(color.r, color.g, color.b)
+				border:Show()
+
+				button.compatDebuffIndex = index
+				button.compatDebuffUnit = unit
+				if not button.compatDebuffHooked then
+					button.compatDebuffHooked = true
+					button:HookScript("OnEnter", DebuffButton_OnEnter)
+				end
+				button:Show()
+			else
+				button.compatDebuffIndex = nil
+				button:Hide()
+			end
+		end
+	end
+end
+
 -- FrameXML fills the four small aura icons of every stock frame with this one function
 local function OnRefreshBuffs(frame, showBuffs, unit)
 	if not frame or not unit or not frame.GetName then return end
@@ -188,12 +278,35 @@ local function OnRefreshBuffs(frame, showBuffs, unit)
 	local auras = enabled and GetUnitAuras(unit)
 	local now = GetTime()
 
+	-- a raid pullout in the debuff mode shows only what the player can dispel: show the rest too
+	local showAll = enabled and showBuffs ~= 1 and showBuffs ~= 0 and ShowsAllDebuffs()
+	if showAll then
+		-- the pullout hides its icons for the time of a ready check
+		local readyCheck = _G[frameName.."ReadyCheck"]
+		if readyCheck and readyCheck:IsShown() then
+			showAll = false
+		end
+	end
+	if showAll then
+		FillAllDebuffs(frameName, unit)
+	end
+
 	for i = 1, MAX_PARTY_DEBUFFS do
 		local button = _G[frameName.."Debuff"..i]
 		if button then
+			if not showAll then
+				button.compatDebuffIndex = nil
+			end
+
 			local expire, total
 			if enabled and button:IsShown() then
-				expire, total = GetAuraTimer(unit, i, showBuffs, auras, now)
+				if showAll then
+					if button.compatDebuffIndex then
+						expire, total = GetAuraTimer(unit, button.compatDebuffIndex, 0, auras, now)
+					end
+				else
+					expire, total = GetAuraTimer(unit, i, showBuffs, auras, now)
+				end
 			end
 
 			if expire then
@@ -210,7 +323,11 @@ local function RefreshAll(guid)
 		if frame:IsVisible() then
 			local unit = owner[2]
 			local unitGUID = UnitGUID(unit)
-			if unitGUID and (not guid or dirty[strlower(unitGUID)]) then
+			if not guid and owner[1] ~= 1 and owner[1] ~= 0 then
+				RefreshBuffs(frame, owner[1], unit) -- the stock fill first: a switched option leaves no icon of ours
+			elseif not guid then
+				OnRefreshBuffs(frame, owner[1], unit)
+			elseif unitGUID and dirty[strlower(unitGUID)] then
 				OnRefreshBuffs(frame, owner[1], unit)
 			end
 		elseif not guid then
@@ -379,6 +496,18 @@ end)
 SLASH_COMPATAURATIMERS1 = "/auratimers"
 SlashCmdList["COMPATAURATIMERS"] = function(msg)
 	msg = strlower(msg or "")
+
+	if msg == "all" then
+		CompatAuraTimersDB = CompatAuraTimersDB or {}
+		CompatAuraTimersDB.dispellableOnly = (not CompatAuraTimersDB.dispellableOnly) or nil
+		if CompatAuraTimersDB.dispellableOnly then
+			DEFAULT_CHAT_FRAME:AddMessage("Raid pullouts: |cffffd040only the debuffs you can dispel|r")
+		else
+			DEFAULT_CHAT_FRAME:AddMessage("Raid pullouts: |cff40ff40all debuffs|r")
+		end
+		RefreshAll()
+		return
+	end
 
 	local off
 	if msg == "on" or msg == "1" then
