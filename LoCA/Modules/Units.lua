@@ -263,10 +263,13 @@ local function FindAnchor(unit)
   if unit == "target" then
     local elv = ShownFrame("ElvUF_Target")
     if elv then return elv, "side" end
-    if ShownFrame("TargetFrame") then return _G.TargetFramePortrait, "portrait" end
+    -- the 2.4.3 FrameXML names the target portrait TargetPortrait, not TargetFramePortrait
+    if ShownFrame("TargetFrame") and _G.TargetPortrait then return _G.TargetPortrait, "portrait" end
   elseif unit == "focus" then
     local elv = ShownFrame("ElvUF_Focus")
     if elv then return elv, "side" end
+    -- 2.4.3 has no stock focus frame; the FocusFrame addon brings FocusFrame + FocusPortrait
+    if ShownFrame("FocusFrame") and _G.FocusPortrait then return _G.FocusPortrait, "portrait" end
   else
     local elv = FindElvUIPartyButton(unit)
     if elv then return elv, "side" end
