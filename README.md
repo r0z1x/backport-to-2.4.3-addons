@@ -13,6 +13,7 @@
 
 - [Why](#why)
 - [Addons](#addons)
+- [Client](#client)
 
 ## Why
 
@@ -23,7 +24,8 @@ can't take a spell ID, the combat log has a different field layout, and the
 client reads only one `.toc` file per addon.
 
 This repository collects backports that fix exactly that, so the addons run on
-a stock `2.4.3` client with no patched executables.
+a stock `2.4.3` client with no patched executables. A patched `WoW.exe` for
+Moonwell is optional, see [Client](#client).
 
 ## Addons
 
@@ -44,5 +46,9 @@ a stock `2.4.3` client with no patched executables.
 > 🟢 working on a live client · 🟡 done, waiting for an in-game test · ⚪ planned
 
 > **Moonwell gate.** An addon marked so runs only when the realmlist points to `moonwell`, or when the server sends the `SMSG_MWT_VER` addon whisper that Moonwell servers send at login; a character confirmed once is remembered, so `/reload` keeps it working.
+
+## Client
+
+[**Client/WoW.exe**](Client) is a patched 2.4.3 executable. On Moonwell servers it adds `[@cursor]` and `[@unit]` in macros, a 200-yard camera, a field of view that fits wide screens, 41-yard nameplates that stay over their units and the nameplate distance for ElvUI; on any other server those features turn off and the client behaves as stock 2.4.3. [Full list of changes and install steps](Client/README.md).
 
 <p align="center"><sub>World of Warcraft® and The Burning Crusade® are trademarks of Blizzard Entertainment, Inc. This project is not affiliated with Blizzard.</sub></p>

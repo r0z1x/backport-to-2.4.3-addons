@@ -1,0 +1,52 @@
+# Moonwell WoW.exe (2.4.3, build 8606)
+
+A patched game executable for the 2.4.3 client. Everything that changes how the
+game plays works **only on Moonwell servers**; on any other server the client
+behaves like stock 2.4.3.
+
+| File | Size | SHA-256 |
+|---|---|---|
+| `WoW.exe` | 8 271 360 bytes | `71c2fa9e8862f7bd8ec6bbfb9c6ede605eb66df4e8830a690b166e323a3d3507` |
+
+## Install
+
+1. Close the game.
+2. Rename your current `WoW.exe` (for example to `WoW_old.exe`) to keep it as a backup.
+3. Put this `WoW.exe` into the game folder.
+
+To go back, delete it and give the old file its name back.
+
+## What it adds
+
+### Works only on Moonwell servers
+
+The client checks the `realmList` setting (`realmlist.wtf`) every time one of these
+features is used. Moonwell means `moonwell.su` or any `*.moonwell.su` address, plus
+`localhost` / `127.*` for local test servers; the port is ignored. On any other
+realmlist the feature falls back to stock 2.4.3 behaviour at once.
+
+| Feature | Stock 2.4.3 | This build |
+|---|---|---|
+| **`[@cursor]` in macros**: spells and items aimed at the ground land under the mouse, no second click | not supported | `/cast [@cursor] Blizzard`, `/use [@cursor] Adamantite Grenade` |
+| **`@` shorthand for the target**: `[@focus]`, `[@mouseover]`, `[@party1]`… | only `[target=focus]` | both forms work |
+| **Camera distance** | 50 yards at most | up to 200 yards: `/console cameraDistanceMax 50` and `/console cameraDistanceMaxFactor 4` |
+| **Field of view on wide screens** | fixed 4:3 view, stretched to the screen | computed from the screen's aspect ratio, so 16:9 and 21:9 show more to the sides |
+| **Nameplate range** | 20 yards | 41 yards |
+| **Nameplate overlap** | plates are pushed apart and can end up over the wrong unit | every plate stays over its own unit |
+| **Nameplate distance for addons** | none | the distance to the unit (squared, in yards) is put into the nameplate frame's `GetID()`; [ElvUI](../ElvUI) uses it to shrink distant plates |
+
+`[@cursor]` notes: the mouse must point at the world, not at a UI frame; write
+`cursor` in lower case; items work when named (`/use [@cursor] Adamantite Grenade`),
+not by bag/slot number (`/use 0 1`, `/use 13`).
+
+### Always on
+
+| Change | Why |
+|---|---|
+| **Custom items** take their icon, model, equip slot and sheath position from the server's item data when the client's own `Item.dbc` does not know them | items that do not exist in the original game (rewards, transmogrification, shop items) show up like normal ones |
+| **Large Address Aware**: up to 4 GB of memory instead of 2 GB | fewer out-of-memory crashes in big raids with many addons |
+| **MPQ signature check off** | patch archives in `Data` load instead of "files are corrupted" |
+| **Client marker and machine ID**: at start the client keeps a Moonwell client marker and the Windows installation ID (`MachineGuid` from the registry) in its memory | read by the Moonwell server's anti-cheat |
+| Authenticode signature removed | any change to the file breaks it anyway |
+
+Nothing else in the executable is changed.
