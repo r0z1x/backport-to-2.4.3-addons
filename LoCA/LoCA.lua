@@ -5,6 +5,16 @@ local addon = {}
 _G.LoCA = addon
 
 local debuffs
+local units
+
+-- one scale for control effects (1-4) and the immunities/buffs shown on unit frames (5 above all)
+addon.WEIGHT_NAMES = {
+  [1] = "1 - Movement/Root",
+  [2] = "2 - Disarm/Silence",
+  [3] = "3 - Stun",
+  [4] = "4 - Full",
+  [5] = "5 - Immunity",
+}
 
 addon.addonTitle = GetAddOnMetadata(addonName, "Title")
 
@@ -89,6 +99,36 @@ addon.defaultSettings = {
         { spellId = 18647, category = "Banished", weight = 4, active = true, type = 4 },      --[[ Banish --]]
         { spellId = 605, category = "Charmed", weight = 4, active = true, type = 4 },         --[[ Mind Control --]]
       }
+    },
+    -- the icons on the target, focus and party frames (Modules\Units.lua); type 1 = immunity, 2 = buff
+    units = {
+      frames = {
+        target = { enabled = true },
+        focus = { enabled = true },
+        party = { enabled = true },
+      },
+      positions = {},
+      size = 36,
+      alpha = 1,
+      showTimer = true,
+      showImmunities = true,
+      showBuffs = true,
+      buffsTable = {
+        { spellId = 642, weight = 5, active = true, type = 1 },    --[[ Divine Shield --]]
+        { spellId = 498, weight = 5, active = true, type = 1 },    --[[ Divine Protection --]]
+        { spellId = 1022, weight = 5, active = true, type = 1 },   --[[ Blessing of Protection --]]
+        { spellId = 45438, weight = 5, active = true, type = 1 },  --[[ Ice Block --]]
+        { spellId = 31224, weight = 5, active = true, type = 1 },  --[[ Cloak of Shadows --]]
+        { spellId = 19263, weight = 5, active = true, type = 1 },  --[[ Deterrence --]]
+
+        { spellId = 1044, weight = 1, active = true, type = 2 },   --[[ Blessing of Freedom --]]
+        { spellId = 23920, weight = 1, active = true, type = 2 },  --[[ Spell Reflection --]]
+        { spellId = 33206, weight = 1, active = true, type = 2 },  --[[ Pain Suppression --]]
+        { spellId = 5277, weight = 1, active = true, type = 2 },   --[[ Evasion --]]
+        { spellId = 34471, weight = 1, active = true, type = 2 },  --[[ The Beast Within --]]
+        { spellId = 18499, weight = 1, active = true, type = 2 },  --[[ Berserker Rage --]]
+        { spellId = 6346, weight = 1, active = true, type = 2 },   --[[ Fear Ward --]]
+      }
     }
   }
 }
@@ -101,7 +141,7 @@ addon.options = {
     title = {
       order = 1,
       type = 'description',
-      name = "Shows an alert while one of the tracked loss of control debuffs is on you. Configure which debuffs are tracked and their priority under Debuffs. Slash command: /loca",
+      name = "Shows an alert while one of the tracked loss of control debuffs is on you, and an icon with control effects and immunities on the target, focus and party frames. Configure which debuffs are tracked and their priority under Debuffs, the unit frame icons under Unit Frames. Slash command: /loca",
     },
   },
 }
@@ -110,6 +150,7 @@ function addon:OnUpdateSettings()
   addon:OnAuraEvent("player")
 
   debuffs:OnUpdateSettings()
+  units:OnUpdateSettings()
 end
 
 function addon:OnInitialize()
@@ -121,8 +162,10 @@ function addon:OnInitialize()
   addon.options.args.profile = LibStub("AceDBOptions-3.0"):GetOptionsTable(addon.db)
 
   debuffs:OnInitialize(addon.db.profile["debuffs"])
+  units:OnInitialize(addon.db.profile["units"])
 
   addon.options.args["debuffs"] = debuffs.options
+  addon.options.args["units"] = units.options
 
   LibStub("AceConfig-3.0"):RegisterOptionsTable(addonName, addon.options)
   LibStub("AceConfigDialog-3.0"):AddToBlizOptions(addonName, addon.addonTitle)
@@ -131,6 +174,7 @@ function addon:OnInitialize()
 
   local function UpdateProfileRefs()
     debuffs.db = addon.db.profile["debuffs"]
+    units.db = addon.db.profile["units"]
 
     addon:OnUpdateSettings()
   end
@@ -153,12 +197,18 @@ function addon:OnEvent(event, ...)
 end
 
 function addon:OnAuraEvent(unitId)
-  -- we are only interested in our debuffs
-  if unitId ~= "player" then
-    return
+  if unitId == "player" then
+    debuffs:OnDebuffsChanged()
   end
 
-  debuffs:OnDebuffsChanged()
+  -- the player may be the target, the focus too
+  if units.db then
+    units:UpdateUnit("target")
+    units:UpdateUnit("focus")
+    if unitId ~= "player" and unitId ~= "target" and unitId ~= "focus" then
+      units:UpdateUnit(unitId)
+    end
+  end
 end
 
 addon.eventHandler = CreateFrame("Frame")
@@ -173,6 +223,11 @@ function addon:CreateDebuffs()
   }
 
   return debuffs
+end
+
+function addon:CreateUnits()
+  units = {}
+  return units
 end
 
 SLASH_LOCA1 = "/loca"

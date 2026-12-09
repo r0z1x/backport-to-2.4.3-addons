@@ -313,6 +313,14 @@ function locaDebuffs:OnDebuffsChanged()
   locaDebuffs:ActivateNewDebuff(candidatesForActivation[targetIndex], durationLeft)
 end
 
+-- the tracked entry of a debuff name for the unit frame icons, nil when it or its category is off
+function addon:GetTrackedDebuff(name)
+  local debuff = initializedDebuffs[name]
+  if debuff and debuff.active and locaDebuffs.db.types[debuff.type].active then
+    return debuff
+  end
+end
+
 function locaDebuffs:LoadPosition()
   container:ClearAllPoints()
   if locaDebuffs.db.position then
@@ -731,12 +739,7 @@ function locaDebuffs:CreateDebuffUIList()
           type = "select",
           name = "Weight",
           desc = "Higher weighted alerts overwrite lower ones",
-          values = {
-            [1] = "1 - Movement/Root",
-            [2] = "2 - Disarm/Silence",
-            [3] = "3 - Stun",
-            [4] = "4 - Full",
-          },
+          values = addon.WEIGHT_NAMES,
           get = function(info) local d = entry() return d and d.weight end,
           set = function(info, val) local d = entry() if d then d.weight = val end locaDebuffs:NotifyUpdate() end
         },
