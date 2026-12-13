@@ -48,13 +48,33 @@ function ArenaIdentify:GuidInParty(guid)
     return 0
 end
 
+-- Per-realm tables are created on demand: a profile change, copy or reset swaps
+-- Gladdy.db for a fresh table without them, and Initialise runs only at login.
+local function RealmTable(field)
+    local db = Gladdy.db
+    if type(db[field]) ~= "table" then
+        db[field] = {}
+    end
+    local realm = GetRealmName()
+    local t = db[field][realm]
+    if type(t) ~= "table" then
+        t = {}
+        db[field][realm] = t
+    end
+    return t
+end
+
+function ArenaIdentify:RealmScan()
+    return RealmTable("scanTable")
+end
+
+function ArenaIdentify:RealmGuids()
+    return RealmTable("guidsByName")
+end
+
 function ArenaIdentify:Initialise()
-    if not Gladdy.db.scanTable[GetRealmName()] then
-        Gladdy.db.scanTable[GetRealmName()] = {}
-    end
-    if not Gladdy.db.guidsByName[GetRealmName()] then
-        Gladdy.db.guidsByName[GetRealmName()] = {}
-    end
+    self:RealmScan()
+    self:RealmGuids()
 end
 
 function ArenaIdentify:GetOptions()
@@ -114,7 +134,7 @@ function ArenaIdentify:ScanUnits()
         self.tooltip = CreateFrame("GameTooltip", "ArenaIdentifyTooltip", UIParent, "GameTooltipTemplate")
         self.tooltip:SetOwner(UIParent, "ANCHOR_NONE")
     end
-    for _, data in pairs(Gladdy.db.scanTable[GetRealmName()]) do
+    for _, data in pairs(ArenaIdentify:RealmScan()) do
         local name, guid, class, classLoc, raceLoc, spec, health, healthMax, power, powerMax, powerType = string.split(",", data)
         if (not alreadyFound[guid] and instanceType == "arena") then
             self.tooltip:SetOwner(UIParent, "ANCHOR_PRESERVE")
@@ -153,8 +173,8 @@ function ArenaIdentify:ScanUnit(unit)
         local classLoc, class = UnitClass(unit)
         local powerType = UnitPowerType(unit) or 0
         local raceLoc, race = UnitRace(unit)
-        Gladdy.db.scanTable[GetRealmName()][guid] = string.format("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s", name, guid, class, classLoc, raceLoc, race, "100", "100", "100", "100", powerType)
-        Gladdy.db.guidsByName[GetRealmName()][name] = guid
+        ArenaIdentify:RealmScan()[guid] = string.format("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s", name, guid, class, classLoc, raceLoc, race, "100", "100", "100", "100", powerType)
+        ArenaIdentify:RealmGuids()[name] = guid
         alreadySaved[guid] = true
     end
 end
@@ -243,7 +263,7 @@ end
 
 function ArenaIdentify:COMBAT_LOG_EVENT_UNFILTERED(event, timestamp, eventType, sourceGUID, sourceName, sourceFlags, destGUID, destName, destFlags, spellID, spellName, ...)
     if (not alreadyFound[sourceGUID] and instanceType == "arena" and self:GuidInParty(sourceGUID) == 0) then
-        local data = Gladdy.db.scanTable[GetRealmName()][sourceGUID]
+        local data = ArenaIdentify:RealmScan()[sourceGUID]
         if data ~= nil then
             local name, guid, class, classLoc, raceLoc, race, health, healthMax, power, powerMax, powerType = string.split(",", data)
             alreadyFound[sourceGUID] = true
@@ -252,7 +272,7 @@ function ArenaIdentify:COMBAT_LOG_EVENT_UNFILTERED(event, timestamp, eventType, 
             self:SendGladdyMessage(msg)
         end
     elseif (not alreadyFound[destGUID] and instanceType == "arena" and self:GuidInParty(destGUID) == 0) then
-        local data = Gladdy.db.scanTable[GetRealmName()][destGUID]
+        local data = ArenaIdentify:RealmScan()[destGUID]
         if data ~= nil then
             local name, guid, class, classLoc, raceLoc, race, health, healthMax, power, powerMax, powerType = string.split(",", data)
             alreadyFound[destGUID] = true
@@ -278,10 +298,10 @@ function ArenaIdentify:Scoreboard()
             if not name then
                 return
             end
-            local guid = Gladdy.db.guidsByName[GetRealmName()][name]
-            if guid and not alreadyFound[guid] and instanceType == "arena" and self:GuidInParty(guid) == 0 and UnitGUID("player") ~= guid then
+            local guid = ArenaIdentify:RealmGuids()[name]
+            local msg = guid and ArenaIdentify:RealmScan()[guid]
+            if msg and not alreadyFound[guid] and instanceType == "arena" and self:GuidInParty(guid) == 0 and UnitGUID("player") ~= guid then
                 alreadyFound[guid] = true
-                local msg = Gladdy.db.scanTable[GetRealmName()][guid]
                 self:SendGladdyMessage(msg)
             end
         end
