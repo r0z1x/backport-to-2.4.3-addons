@@ -49,6 +49,6 @@ Moonwell is optional, see [Client](#client).
 
 ## Client
 
-[**Client/WoW.exe**](Client) is a patched 2.4.3 executable. On Moonwell servers it adds `[@cursor]` and `[@unit]` in macros, a 200-yard camera, a field of view that fits wide screens, 41-yard nameplates that stay over their units and the nameplate distance for ElvUI; on any other server those features turn off and the client behaves as stock 2.4.3. [Full list of changes and install steps](Client/README.md).
+[**Client/WoW.exe**](Client) is a patched 2.4.3 executable. On Moonwell servers it adds `[@cursor]`, `[@unit]` and ground spells on `[@player]` in macros, a 200-yard camera, a field of view that fits wide screens, 41-yard nameplates that stay over their units and the nameplate distance for ElvUI; on any other server those features turn off and the client behaves as stock 2.4.3. [Full list of changes and install steps](Client/README.md).
 
 <p align="center"><sub>World of Warcraft® and The Burning Crusade® are trademarks of Blizzard Entertainment, Inc. This project is not affiliated with Blizzard.</sub></p>

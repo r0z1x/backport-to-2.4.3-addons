@@ -6,7 +6,7 @@ behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `71c2fa9e8862f7bd8ec6bbfb9c6ede605eb66df4e8830a690b166e323a3d3507` |
+| `WoW.exe` | 8 271 360 bytes | `1582bd13798739dc0cc486c4676375b3fa06efb9d91f0a962fba6cabe827cd56` |
 
 ## Install
 
@@ -28,6 +28,7 @@ realmlist the feature falls back to stock 2.4.3 behaviour at once.
 | Feature | Stock 2.4.3 | This build |
 |---|---|---|
 | **`[@cursor]` in macros**: spells and items aimed at the ground land under the mouse, no second click | not supported | `/cast [@cursor] Blizzard`, `/use [@cursor] Adamantite Grenade` |
+| **`[@player]` for ground spells**: spells and items aimed at the ground land at your character's feet, no targeting circle | the unit is ignored and the targeting circle appears | `/cast [@player] Blizzard`, `/use [@player] Adamantite Grenade`; spells with a unit target still land on you as before |
 | **`@` shorthand for the target**: `[@focus]`, `[@mouseover]`, `[@party1]`… | only `[target=focus]` | both forms work |
 | **Camera distance** | 50 yards at most | up to 200 yards: `/console cameraDistanceMax 50` and `/console cameraDistanceMaxFactor 4` |
 | **Field of view on wide screens** | fixed 4:3 view, stretched to the screen | computed from the screen's aspect ratio, so 16:9 and 21:9 show more to the sides |
@@ -35,9 +36,9 @@ realmlist the feature falls back to stock 2.4.3 behaviour at once.
 | **Nameplate overlap** | plates are pushed apart and can end up over the wrong unit | every plate stays over its own unit |
 | **Nameplate distance for addons** | none | the distance to the unit (squared, in yards) is put into the nameplate frame's `GetID()`; [ElvUI](../ElvUI) uses it to shrink distant plates |
 
-`[@cursor]` notes: the mouse must point at the world, not at a UI frame; write
-`cursor` in lower case; items work when named (`/use [@cursor] Adamantite Grenade`),
-not by bag/slot number (`/use 0 1`, `/use 13`).
+`[@cursor]` and `[@player]` notes: write `cursor` / `player` in lower case; items work
+when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 0 1`,
+`/use 13`). For `[@cursor]` the mouse must point at the world, not at a UI frame.
 
 ### Always on
 
