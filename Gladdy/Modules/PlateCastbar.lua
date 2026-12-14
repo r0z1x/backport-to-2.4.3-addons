@@ -401,16 +401,19 @@ local function checkUnit(unit, frame)
     name,parent = getName(frame)
     CastBar = PlateCastBar.unitCastBars["castbar"..unit]
 
+    -- one snapshot of the cast: the client can end it between two calls, and a
+    -- second call then returns nil (string_len(nil) error at the end of a cast)
+    local spell, spellSub, spellText, spellTex, spellStart, spellEnd, spellTrade = UnitChannelInfo(unit)
+    local channelling = spell ~= nil
+    if not channelling then
+        spell, spellSub, spellText, spellTex, spellStart, spellEnd, spellTrade = UnitCastingInfo(unit)
+    end
+
     -- cast detected, display castbar
-    if (name and name == UnitName(unit) and (UnitCastingInfo(unit) or UnitChannelInfo(unit))) then
+    if (name and name == UnitName(unit) and spell and spellStart and spellEnd) then
         if (not frame.CastBarEnabled or frame.CastBarEnabled == CastBar) then --prevent double castbars
-            if (UnitChannelInfo(unit)) then
-                CastBar.isChannelling = true
-                name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitChannelInfo(unit)
-            else
-                CastBar.isChannelling = false
-                name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitCastingInfo(unit)
-            end
+            CastBar.isChannelling = channelling
+            name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = spell, spellSub, spellText, spellTex, spellStart, spellEnd, spellTrade
 
             if (string_len(name) > 12) then
                 name = (string_sub(name, 1, 12) .. ".. ")
