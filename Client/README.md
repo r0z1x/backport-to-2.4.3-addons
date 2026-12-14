@@ -6,7 +6,7 @@ behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `1582bd13798739dc0cc486c4676375b3fa06efb9d91f0a962fba6cabe827cd56` |
+| `WoW.exe` | 8 271 360 bytes | `e83fffb3e38f01767252f40486d765a2e5135e2386045ef8c83f0e506f2598e1` |
 
 ## Install
 
@@ -48,6 +48,7 @@ when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 
 | **Large Address Aware**: up to 4 GB of memory instead of 2 GB | fewer out-of-memory crashes in big raids with many addons |
 | **MPQ signature check off** | patch archives in `Data` load instead of "files are corrupted" |
 | **Client marker and machine ID**: at start the client keeps a Moonwell client marker and the Windows installation ID (`MachineGuid` from the registry) in its memory | read by the Moonwell server's anti-cheat |
+| **No crash on exit**: the stock client often ends with "ERROR #132 ... ACCESS_VIOLATION at 0043DDCF" when you close it; the faulty cleanup step is skipped | the game closes without the error window; settings and addon data were already saved before that point, so nothing changes for them |
 | Authenticode signature removed | any change to the file breaks it anyway |
 
 Nothing else in the executable is changed.
