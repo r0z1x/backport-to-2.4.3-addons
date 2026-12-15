@@ -113,6 +113,13 @@ function ACDFrame:CHAT_MSG_BG_SYSTEM_NEUTRAL(arg1)
             self.countdown = 10;
             return ;
         end
+        -- both teams clicked the ready crystal: the gates open in 5 seconds, whatever was counted before.
+        -- A digit stands until the next one, so 6 shows 5-4-3-2-1 and runs out as the gates open
+        if (string.find(arg1, "Five seconds until the Arena battle begins!", 1, true)
+                or string.find(arg1, "5 секунд до начала боя на арене!", 1, true) == 1) then
+            self.countdown = 6;
+            return ;
+        end
         -- the gates may open before the announced time (both teams ready): stop counting
         if (string.find(arg1, "The Arena battle has begun!")) then
             self.countdown = 0;
