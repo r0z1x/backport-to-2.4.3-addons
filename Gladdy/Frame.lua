@@ -28,6 +28,8 @@ Gladdy.BUTTON_DEFAULTS = {
     fd = false,
     damaged = 0,
     click = false,
+    reservedGuid = "",
+    reservedName = "",
 }
 
 function Gladdy:CreateFrame()

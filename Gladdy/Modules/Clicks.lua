@@ -121,7 +121,14 @@ end
 
 function Clicks:CheckAttributes()
     for k, v in pairs(Gladdy.buttons) do
-        if (v.guid ~= "") then
+        if (v.guid == "" and v.reservedName ~= "") then
+            -- an enemy in stealth told by the server at the gates: the frame stays empty, only the
+            -- click macro is put on now, while out of combat
+            if (not v.click and not InCombatLockdown()) then
+                self:SetupAttributes(k)
+                v.click = true
+            end
+        elseif (v.guid ~= "") then
             if (not v.click and not InCombatLockdown()) then
                 self:SetupAttributes(k)
                 v.click = true
@@ -156,11 +163,12 @@ end
 function Clicks:SetupAttribute(button, key, mod, action, spell)
     local attr = mod .. "macrotext" .. key
     local text = ""
+    local name = (button.name and button.name ~= "") and button.name or button.reservedName
 
     if (action == "macro") then
-        text = spell:gsub("%*name%*", button.name)
+        text = spell:gsub("%*name%*", name)
     elseif (action ~= "disabled") then
-        text = "/targetexact " .. button.name
+        text = "/targetexact " .. name
 
         if (action == "focus") then
             text = text .. "\n/focus\n/targetlasttarget"

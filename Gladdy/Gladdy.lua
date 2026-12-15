@@ -454,6 +454,7 @@ function Gladdy:JoinedArena()
     self:ScheduleRepeatingTimer("UpdateUnits", 0.25, self)
     self:ScheduleRepeatingTimer("UpdateCastBars", 0.05, self)
     self:RegisterComm("Gladdy")
+    self:RegisterComm("GladdyHidden")
 
     for i = 1, MAX_BATTLEFIELD_QUEUES do
         local status, _, _, _, _, teamSize = GetBattlefieldStatus(i)
@@ -1032,6 +1033,30 @@ function Gladdy:OnCommReceived(prefix, message, dest, sender)
         return
     end
     ----
+    -- Moonwell server, at the gates: an enemy out of sight (stealth), name and guid only. His frame is
+    -- kept empty, but its click macro is set now, out of combat (a secure button cannot be changed in
+    -- combat), so a click targets him the moment he comes out (Clicks:CheckAttributes)
+    if (prefix == "GladdyHidden") then
+        local name, guid = strsplit(',', message)
+        if (not name or name == "" or not guid or self.guids[guid] or self:IsInParty(guid) or not self.curBracket) then
+            return
+        end
+        for i = 1, self.curBracket do
+            local b = self.buttons["arena" .. i]
+            if (b and b.reservedGuid == guid) then
+                return
+            end
+        end
+        for i = 1, self.curBracket do
+            local b = self.buttons["arena" .. i]
+            if (b and (not b.name or b.name == "") and b.reservedGuid == "") then
+                b.reservedGuid = guid
+                b.reservedName = name
+                return
+            end
+        end
+        return
+    end
     if (prefix == "Gladdy" and sender ~= UnitName("player")) then
         -- race (token) is the 12th field of the Moonwell server notice: sent when an enemy comes into sight
         -- buffs (13th): the spell IDs of the enemy's buffs, ':'-separated, empty = none; missing from an older server
@@ -1389,9 +1414,17 @@ function Gladdy:EnemySpotted(name, guid, class, classLoc, raceLoc, race)
     end
 
     local units = {[1] = 0,[2] = 0, [3] = 0}
+    local reserved
     for i=1, self.curBracket do
-        if self.buttons["arena" .. i] and (self.buttons["arena" .. i].name ~= "" and self.buttons["arena" .. i].name) then
+        local b = self.buttons["arena" .. i]
+        if b and (b.name ~= "" and b.name) then
             units[i] = 1
+        elseif b and b.reservedGuid ~= "" then
+            -- kept at the gates for an enemy in stealth (GladdyHidden): his frame already has the click macro
+            units[i] = 1
+            if (b.reservedGuid == guid) then
+                reserved = i
+            end
         end
     end
     local free
@@ -1401,11 +1434,14 @@ function Gladdy:EnemySpotted(name, guid, class, classLoc, raceLoc, race)
             break
         end
     end
+    if (reserved) then
+        free = reserved
+    end
     if (not free) then
         return -- every frame is taken: never overwrite a known enemy
     end
     self.curUnit = free
-    if (class == "ROGUE" or class == "WARRIOR" or class == "HUNTER") and units[self.curBracket] == 0 then
+    if (not reserved and (class == "ROGUE" or class == "WARRIOR" or class == "HUNTER") and units[self.curBracket] == 0) then
         self.curUnit = self.curBracket
     end
     local unit = "arena" .. self.curUnit
