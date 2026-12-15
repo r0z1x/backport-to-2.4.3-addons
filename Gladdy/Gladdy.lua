@@ -648,9 +648,16 @@ function Gladdy:UNIT_SPELLCAST_DELAYED(event, uid)
     local value
     if (event == "UNIT_SPELLCAST_DELAYED") then
         spell, rank, displayName, icon, startTime, endTime = UnitCastingInfo(uid)
-        value = GetTime() - (startTime / 1000)
     else
         spell, rank, displayName, icon, startTime, endTime = UnitChannelInfo(uid)
+    end
+    -- the cast can be over by the time the pushback of it arrives
+    if (not startTime or not endTime) then
+        return
+    end
+    if (event == "UNIT_SPELLCAST_DELAYED") then
+        value = GetTime() - (startTime / 1000)
+    else
         value = (endTime / 1000) - GetTime()
     end
 
