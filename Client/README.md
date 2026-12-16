@@ -2,11 +2,11 @@
 
 A patched game executable for the 2.4.3 client. Everything that changes how the
 game plays works **only on Moonwell servers**; on any other server the client
-behaves like stock 2.4.3, apart from the fixes listed under [Always on](#always-on).
+behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `f3d051ebd79b34395b5004c70b3394e5634d7931bf97b24ff0d4492aa7e63cca` |
+| `WoW.exe` | 8 271 360 bytes | `25b81ca0803d05460f14846d73c1596323472f022b42cb5f66c4976608038033` |
 
 ## Install
 
@@ -35,6 +35,7 @@ realmlist the feature falls back to stock 2.4.3 behaviour at once.
 | **Nameplate range** | 20 yards | 41 yards |
 | **Nameplate overlap** | plates are pushed apart and can end up over the wrong unit | every plate stays over its own unit |
 | **Nameplate distance for addons** | none | the distance to the unit (squared, in yards) is put into the nameplate frame's `GetID()`; [ElvUI](../ElvUI) uses it to shrink distant plates |
+| **Shadowform stays on when you mount** while you look like something else (the Noggenfogger Elixir skeleton, for example) | using a mount item cancels the form | the form stays; druid forms are still cancelled |
 
 `[@cursor]` and `[@player]` notes: write `cursor` / `player` in lower case; items work
 when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 0 1`,
@@ -49,7 +50,6 @@ when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 
 | **MPQ signature check off** | patch archives in `Data` load instead of "files are corrupted" |
 | **Client marker and machine ID**: at start the client keeps a Moonwell client marker and the Windows installation ID (`MachineGuid` from the registry) in its memory | read by the Moonwell server's anti-cheat |
 | **No crash on exit**: the stock client often ends with "ERROR #132 ... ACCESS_VIOLATION at 0043DDCF" when you close it; the faulty cleanup step is skipped | the game closes without the error window; settings and addon data were already saved before that point, so nothing changes for them |
-| **Shadowform stays on when you mount** while you look like something else (the Noggenfogger Elixir skeleton, for example) | the stock client cancels the form when you use a mount item under such a model, although Shadowform does not block mounts; druid forms are still cancelled |
 | Authenticode signature removed | any change to the file breaks it anyway |
 
 Nothing else in the executable is changed.
