@@ -359,7 +359,7 @@ function Panel:RefreshCounts()
 
 	for _, unit in ipairs(units) do
 		if UnitExists(unit) and UnitIsPlayer(unit) then
-			local cls = UnitClassBase(unit)
+			local cls = select(2, UnitClass(unit))
 			local guid = UnitGUID(unit)
 			local pname = GetUnitName(unit, true)
 			local isPet = unit:find("pet")

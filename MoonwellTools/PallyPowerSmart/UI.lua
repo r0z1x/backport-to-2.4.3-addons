@@ -64,7 +64,7 @@ local function coverage()
 	for _, unit in ipairs(units) do
 		if UnitExists(unit) and UnitIsPlayer(unit) and not unit:find("pet") then
 			local guid = UnitGUID(unit)
-			local class = UnitClassBase(unit)
+			local class = select(2, UnitClass(unit))
 			if guid and class then
 				total = total + 1
 				local spec, src = NS.Registry:Resolve(guid)
@@ -148,7 +148,7 @@ local function findGroupMemberByName(query)
 			local short = UnitName(unit)
 			if (full and full:lower() == q)
 				or (short and (short:lower() == qShort or short:lower() == q)) then
-				return UnitGUID(unit), UnitClassBase(unit), full
+				return UnitGUID(unit), select(2, UnitClass(unit)), full
 			end
 		end
 	end
@@ -387,7 +387,7 @@ function UI:PrintReport()
 	for _, unit in ipairs(units) do
 		if UnitExists(unit) and UnitIsPlayer(unit) and not unit:find("pet") then
 			local guid = UnitGUID(unit)
-			local class = UnitClassBase(unit)
+			local class = select(2, UnitClass(unit))
 			if guid and class then
 				local spec, src, role = NS.Registry:Resolve(guid)
 				table.insert(players, {

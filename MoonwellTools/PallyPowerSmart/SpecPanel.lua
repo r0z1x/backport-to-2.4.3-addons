@@ -103,7 +103,7 @@ function SpecPanel:GatherData()
 	for _, unit in ipairs(units) do
 		if UnitExists(unit) and UnitIsPlayer(unit) and not unit:find("pet") then
 			local guid = UnitGUID(unit)
-			local class = UnitClassBase(unit)
+			local class = select(2, UnitClass(unit))
 			if guid and class then
 				local classID = PallyPower.ClassToID and PallyPower.ClassToID[class]
 				if classID and classID > 0 then

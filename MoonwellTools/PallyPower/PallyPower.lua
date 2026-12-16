@@ -2189,7 +2189,7 @@ function PallyPower:UpdateRoster()
 			tmp.name = GetUnitName(unitid, true)
 			local isPet = tmp.unitid:find("pet")
 			local ShowPets = self.opt.ShowPets
-			local pclass = (UnitClassBase(unitid))
+			local pclass = (select(2, UnitClass(unitid)))
 			if ShowPets or (not isPet) then
 				tmp.class = pclass
 				if isPet then

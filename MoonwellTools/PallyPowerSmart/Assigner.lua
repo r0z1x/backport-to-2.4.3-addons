@@ -111,7 +111,7 @@ function Assigner:BuildRoster()
 		local unit = u.unit
 		if UnitExists(unit) then
 			local isPet = unit:find("pet") and true or false
-			local class = UnitClassBase(unit)
+			local class = select(2, UnitClass(unit))
 			if isPet and not PallyPower.petsShareBaseClass then
 				class = "PET"
 			end

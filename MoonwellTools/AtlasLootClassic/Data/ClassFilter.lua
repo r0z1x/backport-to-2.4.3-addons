@@ -463,7 +463,7 @@ end
 local OptionsClassSort
 function ClassFilter.GetStatListForOptions()
     if not OptionsClassSort then
-        local ownClass = UnitClassBase("player")
+        local ownClass = select(2, UnitClass("player"))
         OptionsClassSort = { ownClass }
         for k,v in ipairs(CLASS_SORT) do
             if v ~= ownClass then

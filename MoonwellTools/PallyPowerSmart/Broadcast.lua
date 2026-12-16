@@ -37,7 +37,7 @@ function Broadcast:SendSelf()
 	if (now - lastSend) < 5 then return end
 	lastSend = now
 
-	local class = UnitClassBase("player")
+	local class = select(2, UnitClass("player"))
 	local t1 = NS.Inspect.TabPoints(1, false)
 	local t2 = NS.Inspect.TabPoints(2, false)
 	local t3 = NS.Inspect.TabPoints(3, false)

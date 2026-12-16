@@ -134,7 +134,7 @@ end
 function Heuristics:SweepUnit(unit)
 	if not UnitExists(unit) or not UnitIsPlayer(unit) then return end
 	local guid = UnitGUID(unit)
-	local class = UnitClassBase(unit)
+	local class = select(2, UnitClass(unit))
 	local name = GetUnitName(unit, true)
 	if not guid or not class then return end
 
@@ -212,7 +212,7 @@ function Heuristics:OnCLEU(...)
 	if not hit then return end
 	local unit = guidToUnit[sourceGUID]
 	if not unit then return end
-	local class = UnitClassBase(unit)
+	local class = select(2, UnitClass(unit))
 	if class ~= hit[1] then return end
 	local sName = sourceName or GetUnitName(unit, true)
 	local _, changed = NS.Registry:SetSpec(sourceGUID, sName, class, hit[2], "heuristic")

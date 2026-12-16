@@ -191,7 +191,7 @@ function Report:Compute()
 	for _, u in ipairs(units) do
 		local unit = u.unit
 		if UnitExists(unit) and UnitIsPlayer(unit) then
-			local class = UnitClassBase(unit)
+			local class = select(2, UnitClass(unit))
 			local classID = class and PallyPower.ClassToID[class]
 			local guid = UnitGUID(unit)
 			if classID and classID > 0 and guid then

@@ -219,22 +219,11 @@ if not GetNormalizedRealmName then
 	end
 end
 
-do
-	-- Some 8606 cores expose a native UnitClassBase that returns the localized
-	-- class name ("Paladin") instead of the uppercase token ("PALADIN"), which
-	-- breaks token comparisons (PallyPower's roster keys off ClassID = "PALADIN").
-	-- Always override: prefer UnitClass's 2nd return (english token), and
-	-- normalize to upper-case, space-stripped form as a safety net.
-	local nativeUCB = UnitClassBase
-	function UnitClassBase(unit)
-		local _, token = UnitClass(unit)
-		if not token and nativeUCB then token = nativeUCB(unit) end
-		if type(token) == "string" then
-			token = token:upper():gsub("%s", "")
-		end
-		return token
-	end
-end
+-- UnitClassBase is NOT shimmed. The 8606 client has it natively and returns
+-- (localized name, class token); Blizzard_RaidUI reads both
+-- ("button.class, button.fileName = UnitClassBase(...)"), so a retail-style
+-- one-value override leaves fileName nil and the raid class tooltip fails on
+-- getn(nil). Ported code that wants the token uses select(2, UnitClass(unit)).
 
 --------------------------------------------------------------------------------
 -- Namespaced tables that ported addons assume exist

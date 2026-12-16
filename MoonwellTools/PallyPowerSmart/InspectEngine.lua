@@ -102,7 +102,7 @@ function Inspect:OnInspectReady(guid)
 	pendingUnit, pendingGuid = nil, nil
 	if not unit or not UnitExists(unit) then return end
 
-	local class = UnitClassBase(unit)
+	local class = select(2, UnitClass(unit))
 	local name = GetUnitName(unit, true)
 	local t1 = tabPoints(1, true)
 	local t2 = tabPoints(2, true)

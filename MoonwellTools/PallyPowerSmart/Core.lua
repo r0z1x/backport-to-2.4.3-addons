@@ -237,7 +237,7 @@ end
 -- broadcast, LCI self-scan), which skewed the first run after a /reload.
 function Smart:RegisterSelfSpec()
 	local guid = UnitGUID("player")
-	local class = UnitClassBase("player")
+	local class = select(2, UnitClass("player"))
 	local name = GetUnitName("player", true)
 	if not (guid and class) then return end
 	local t1 = NS.Inspect.TabPoints(1, false)
