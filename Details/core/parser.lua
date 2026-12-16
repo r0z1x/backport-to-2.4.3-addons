@@ -6519,4 +6519,4 @@ function _detalhes:GetActor(_combat, _attribute, _actorname)
 	else
 		return nil --_detalhes:NewError("Couldn't find a combat object for passed parameters")
 	end
-end
+end
