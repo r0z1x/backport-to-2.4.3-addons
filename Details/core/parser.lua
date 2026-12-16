@@ -490,48 +490,110 @@ end
 --	/run local f=CreateFrame("Frame");f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED");f:SetScript("OnEvent",function(self, ...) local a = select(6, ...);if(a=="<chr name>")then print(...) end end)
 --	/run local f=CreateFrame("Frame");f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED");f:SetScript("OnEvent",function(self, ...) local a = select(3, ...);print(a);if(a=="SPELL_CAST_SUCCESS")then print(...) end end)
 
+--> who pulled a boss, as the Moonwell server tells it (addon whisper, prefix MWENC, "P/bossId/player/kind/name"):
+--> kind H the player himself, P his pet, T his totem, G another summon of his. It comes for raid bosses only; for the
+--> rest, and where the server is silent, the first hit of the combat log answers as before.
 local who_aggro
-who_aggro = function(self)
-	--> the first hit can land slightly after ENCOUNTER_START (server-driven). wait for the capture
-	--> (retry up to ~3s) instead of printing "*?*".
-	if not _detalhes.FirstHitName then
-		_detalhes.WhoAggroRetries = (_detalhes.WhoAggroRetries or 0) + 1
-		if _detalhes.WhoAggroRetries <= 6 then
-			_detalhes.WhoAggroTimer = C_Timer.NewTicker(0.5, who_aggro, 1)
+do
+	local SERVER_PULL_FRESH = 15 --> seconds the word of the server stands for the fight that begins
+	local kinds = GetLocale() == "ruRU" and {P = "питомец", T = "тотем", G = "призванное существо"} or {P = "pet", T = "totem", G = "summon"}
+
+	who_aggro = function(self)
+		local pull = _detalhes.ServerPull
+		if pull and _GetTime() - pull.time > SERVER_PULL_FRESH then
+			pull = nil
+		end
+
+		--> already told for this fight
+		if pull and pull.announced then
+			_detalhes.WhoAggroTimer = nil
+			_detalhes.WhoAggroRetries = nil
 			return
 		end
-	end
 
-	if (_detalhes.LastPullMsg or 0) + 3 > time() then
-		_detalhes.WhoAggroTimer = nil
-		_detalhes.WhoAggroRetries = nil
-		return
-	end
+		--> a hit from before the boss was pulled belongs to the trash
+		local hitName = _detalhes.FirstHitName
+		if pull and hitName and (_detalhes.FirstHitTime or 0) < pull.time - 2 then
+			hitName = nil
+		end
 
-	_detalhes.LastPullMsg = time()
-
-	local hitLine
-	if _detalhes.FirstHitName then
-		hitLine = "|cFFFFFF00First Hit|r: "..(_detalhes.FirstHitSpell or "").." from ".._detalhes.FirstHitName
-		hitLine = hitLine.."  |cFFFFBB00Who pulled|r: ".._detalhes.FirstHitName
-	else
-		hitLine = (self and self.HitBy) or "|cFFFFBB00First Hit|r: *?*"
-	end
-	local targetLine = ""
-
-	for i = 1, 4 do
-		local boss = UnitExists("boss"..i)
-		if boss then
-			local target = UnitName("boss"..i.."target")
-			if target and type(target) == "string" then
-				targetLine = " |cFFFFBB00Boss First Target|r: "..target
-				break
+		--> the first hit can land slightly after ENCOUNTER_START (server-driven). wait for the capture
+		--> (retry up to ~3s) instead of printing "*?*".
+		if not hitName then
+			_detalhes.WhoAggroRetries = (_detalhes.WhoAggroRetries or 0) + 1
+			if _detalhes.WhoAggroRetries <= 6 then
+				_detalhes.WhoAggroTimer = C_Timer.NewTicker(0.5, who_aggro, 1)
+				return
 			end
 		end
+
+		if not pull and (_detalhes.LastPullMsg or 0) + 3 > time() then
+			_detalhes.WhoAggroTimer = nil
+			_detalhes.WhoAggroRetries = nil
+			return
+		end
+
+		_detalhes.LastPullMsg = time()
+
+		local hitLine
+		if hitName then
+			--> the owner of a pet, a totem or a guardian, when the pet container knows him
+			local owner = _detalhes.FirstHitSerial and container_pets[_detalhes.FirstHitSerial]
+			local ownerName = owner and owner[2] ~= _detalhes.FirstHitSerial and owner[1]
+
+			hitLine = "|cFFFFFF00First Hit|r: "..(_detalhes.FirstHitSpell or "").." from "..hitName
+			if not pull then
+				hitLine = hitLine.."  |cFFFFBB00Who pulled|r: "..(ownerName and (ownerName.." ("..hitName..")") or hitName)
+			end
+		elseif not pull then
+			hitLine = (self and self.HitBy) or "|cFFFFBB00First Hit|r: *?*"
+		end
+
+		if pull then
+			pull.announced = true
+			local who = pull.name
+			if kinds[pull.kind] then
+				who = who.." ("..kinds[pull.kind]..": "..pull.unit..")"
+			end
+			hitLine = (hitLine and (hitLine.."  ") or "").."|cFFFFBB00Who pulled|r: "..who
+		end
+
+		local targetLine = ""
+
+		for i = 1, 4 do
+			local boss = UnitExists("boss"..i)
+			if boss then
+				local target = UnitName("boss"..i.."target")
+				if target and type(target) == "string" then
+					targetLine = " |cFFFFBB00Boss First Target|r: "..target
+					break
+				end
+			end
+		end
+
+		_detalhes:Msg(hitLine..targetLine)
+		_detalhes.WhoAggroTimer = nil
+		_detalhes.WhoAggroRetries = nil
 	end
 
-	_detalhes:Msg(hitLine..targetLine)
-	_detalhes.WhoAggroTimer = nil
+	local pullListener = CreateFrame("Frame")
+	pullListener:RegisterEvent("CHAT_MSG_ADDON")
+	pullListener:SetScript("OnEvent", function(_, _, prefix, text, channel)
+		if prefix ~= "MWENC" or channel ~= "WHISPER" or type(text) ~= "string" then
+			return
+		end
+		local name, kind, unit = text:match("^P/%d+/([^/]+)/(%a)/(.*)$")
+		if not name then
+			return
+		end
+		_detalhes.ServerPull = {name = name, kind = kind, unit = unit, time = _GetTime()}
+		if _detalhes.announce_firsthit and _detalhes.announce_firsthit.enabled then
+			_detalhes.WhoAggroRetries = nil
+			if not _detalhes.WhoAggroTimer then
+				_detalhes.WhoAggroTimer = C_Timer.NewTicker(0.5, who_aggro, 1)
+			end
+		end
+	end)
 end
 
 local lastRecordFound = {id = 0, diff = 0, combatTime = 0}
@@ -748,6 +810,8 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 		if who_name and who_flags and _bit_band(who_flags, AFFILIATION_GROUP) ~= 0 and alvo_flags and _bit_band(alvo_flags, OBJECT_TYPE_ENEMY) ~= 0 then
 			local link = spellid and (spellid <= 10 and _GetSpellInfo(spellid) or _detalhes.SpellLink(spellid))
 			_detalhes.FirstHitName = who_name
+			_detalhes.FirstHitSerial = who_serial
+			_detalhes.FirstHitTime = _GetTime()
 			_detalhes.FirstHitSpell = link or spellname or ""
 		end
 	end
@@ -766,6 +830,8 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			if _detalhes.announce_firsthit.enabled and _is_in_instance then
 				local link = spellid <= 10 and _GetSpellInfo(spellid) or _detalhes.SpellLink(spellid)
 				_detalhes.FirstHitName = who_name
+				_detalhes.FirstHitSerial = who_serial
+				_detalhes.FirstHitTime = _GetTime()
 				_detalhes.FirstHitSpell = link or spellname or ""
 				_detalhes.WhoAggroRetries = nil
 				if _detalhes.WhoAggroTimer then
@@ -5299,6 +5365,7 @@ function _detalhes.parser_functions:ENCOUNTER_START(encounterID, encounterName, 
 
 	--> reset the First Hit / Who pulled capture for this new pull
 	_detalhes.FirstHitName = nil
+	_detalhes.FirstHitSerial = nil
 	_detalhes.FirstHitSpell = nil
 	_detalhes.WhoAggroRetries = nil
 
@@ -6452,4 +6519,4 @@ function _detalhes:GetActor(_combat, _attribute, _actorname)
 	else
 		return nil --_detalhes:NewError("Couldn't find a combat object for passed parameters")
 	end
-end
+end
