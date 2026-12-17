@@ -6,7 +6,7 @@ behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `25b81ca0803d05460f14846d73c1596323472f022b42cb5f66c4976608038033` |
+| `WoW.exe` | 8 271 360 bytes | `ae13bfb9c2aedabdc32592a0e1b68bc6f3fa622aed65c995d592ac116d858e2d` |
 
 ## Install
 
@@ -36,6 +36,7 @@ realmlist the feature falls back to stock 2.4.3 behaviour at once.
 | **Nameplate overlap** | plates are pushed apart and can end up over the wrong unit | every plate stays over its own unit |
 | **Nameplate distance for addons** | none | the distance to the unit (squared, in yards) is put into the nameplate frame's `GetID()`; [ElvUI](../ElvUI) uses it to shrink distant plates |
 | **Shadowform stays on when you mount** while you look like something else (the Noggenfogger Elixir skeleton, for example) | using a mount item cancels the form | the form stays; druid forms are still cancelled |
+| **The quiver no longer hides a weapon on your back** when you draw a bow (Warglaives of Azzinoth, two-handed weapons) | the quiver takes the place of the main-hand weapon | the weapon stays and the quiver is not shown; with nothing from the main hand on the back the quiver shows as before |
 
 `[@cursor]` and `[@player]` notes: write `cursor` / `player` in lower case; items work
 when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 0 1`,
