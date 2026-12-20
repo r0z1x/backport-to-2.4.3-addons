@@ -9,3 +9,4 @@ errorHandler.lua
 api\api.xml
 slashCommands.lua
 auraTimers.lua
+bgChatFilter.lua

@@ -20,6 +20,7 @@ Compatibility\api\widgetAPI.lua
 Compatibility\api\wowAPI.lua
 Compatibility\slashCommands.lua
 Compatibility\auraTimers.lua
+Compatibility\bgChatFilter.lua
 
 #############################################
 # MoonwellRaidAnnouncer (boss mods, Ace2)   #
