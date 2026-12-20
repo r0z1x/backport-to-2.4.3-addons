@@ -6,7 +6,7 @@ behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `ae13bfb9c2aedabdc32592a0e1b68bc6f3fa622aed65c995d592ac116d858e2d` |
+| `WoW.exe` | 8 271 360 bytes | `cf8024111022383f4f46ac50d9f2ff0e8031a3d9a3e46babf0c8625b083f8553` |
 
 ## Install
 
@@ -50,6 +50,7 @@ when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 
 | **Large Address Aware**: up to 4 GB of memory instead of 2 GB | fewer out-of-memory crashes in big raids with many addons |
 | **MPQ signature check off** | patch archives in `Data` load instead of "files are corrupted" |
 | **Client marker and machine ID**: at start the client keeps a Moonwell client marker and the Windows installation ID (`MachineGuid` from the registry) in its memory | read by the Moonwell server's anti-cheat |
+| **No crash in the Russian combat log**: the Russian client crashed (ERROR #132, "instruction at 0x0042C6C1") on some combat log lines, for example after Shadow Word: Death with the combat log open; the step that puts words into the right grammatical case ran away and wrote past its buffer | the line is shown normally; text without case markup (all English text) comes out exactly as before |
 | **No crash on exit**: the stock client often ends with "ERROR #132 ... ACCESS_VIOLATION at 0043DDCF" when you close it; the faulty cleanup step is skipped | the game closes without the error window; settings and addon data were already saved before that point, so nothing changes for them |
 | Authenticode signature removed | any change to the file breaks it anyway |
 
