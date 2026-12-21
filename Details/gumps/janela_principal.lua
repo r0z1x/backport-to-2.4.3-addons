@@ -6540,6 +6540,15 @@ local build_segment_list = function(self, elapsed)
 
 		CoolTip:ShowCooltip()
 
+		--> a long list doesn't fit the screen: put the lines closer to each other and build it again
+		local overflow = GameCooltipFrame1:GetHeight() - (GetScreenHeight() - 10)
+		if(overflow > 0) then
+			local shrink = overflow / CoolTip:GetNumLines()
+			CoolTip:SetOption("YSpacingMod", 1 + shrink)
+			CoolTip:SetOption("ButtonHeightMod", -4 - shrink)
+			CoolTip:ShowCooltip()
+		end
+
 		self:SetScript("OnUpdate", nil)
 	end
 

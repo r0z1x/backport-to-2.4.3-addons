@@ -765,7 +765,7 @@ function _detalhes.switch:ShowMe (instancia)
 
 						i = i + 1
 						x = x + size
-						if (i > 40) then
+						if (i > 52) then --> 50 segments + current + overall
 							break
 						end
 					end

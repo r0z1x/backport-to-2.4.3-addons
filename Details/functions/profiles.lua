@@ -232,6 +232,13 @@ function _detalhes:ApplyProfile (profile_name, nosave, is_copy)
 			_detalhes:SaveProfile()
 		end
 
+	--> profiles saved before the limit was raised to 50 segments: raise them once, after that the user's choice is kept
+		if (not profile.segments_limit_50) then
+			profile.segments_amount = 50
+			profile.segments_amount_to_save = 50
+			profile.segments_limit_50 = true
+		end
+
 	--> update profile keys before go
 		for key, value in pairs (_detalhes.default_profile) do
 			--> the entire key doesn't exist
@@ -899,8 +906,9 @@ local default_profile = {
 		},
 
 	--> segments
-		segments_amount = 18,
-		segments_amount_to_save = 18,
+		segments_amount = 50,
+		segments_amount_to_save = 50,
+		segments_limit_50 = true, --the profile already got the 50 segments limit, see ApplyProfile
 		segments_panic_mode = false,
 		segments_auto_erase = 1,
 

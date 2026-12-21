@@ -446,8 +446,8 @@ function _G._detalhes:Start()
 
 					--> apply some new settings:
 						_detalhes.show_arena_role_icon = false --don't  show the arena icon by default
-						_detalhes.segments_amount = 18
-						_detalhes.segments_amount_to_save = 18
+						_detalhes.segments_amount = 50
+						_detalhes.segments_amount_to_save = 50
 						_detalhes.use_row_animations = true
 						_detalhes.update_speed = math.min (0.33, _detalhes.update_speed)
 						_detalhes.death_tooltip_width = math.max (_detalhes.death_tooltip_width, 350)

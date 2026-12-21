@@ -102,7 +102,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -143,7 +143,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -196,7 +196,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -275,7 +275,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -336,7 +336,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -373,7 +373,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -409,7 +409,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -462,7 +462,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -536,7 +536,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -615,7 +615,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -670,7 +670,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -723,7 +723,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -802,7 +802,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			default = "0",
 			type = "number",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -872,7 +872,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -996,7 +996,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1053,7 +1053,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1107,7 +1107,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1162,7 +1162,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1232,7 +1232,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1286,7 +1286,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1340,7 +1340,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1398,7 +1398,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1447,7 +1447,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1531,7 +1531,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			default = "0",
 			type = "number",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1603,7 +1603,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1728,7 +1728,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1787,7 +1787,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1843,7 +1843,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1901,7 +1901,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -1972,7 +1972,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -2027,7 +2027,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {
@@ -2082,7 +2082,7 @@ tinsert (Details.API_Description.namespaces[1].api, {
 			name = "segment",
 			type = "number",
 			default = "0",
-			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 25 for other segments.",
+			desc = "Which segment to retrive data, default value is zero (current segment). Use -1 for overall data or value from 1 to 50 for other segments.",
 		},
 	},
 	returnValues = {

@@ -1030,6 +1030,9 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 			end
 		end
 
+		--> self-damage (Hellfire, SW:Death backlash, ...) is not friendly fire ~selfdamage
+		local is_self_damage = is_friendly_fire and who_serial ~= "" and who_serial == alvo_serial
+
 		if(is_friendly_fire) then
 			if(este_jogador.grupo) then --> se tiver ele n�o adiciona o evento l� em cima
 				local t = last_events_cache[alvo_name]
@@ -1050,7 +1053,7 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 				this_event[6] = who_name --> source name
 				this_event[7] = absorbed
 				this_event[8] = spelltype or school
-				this_event[9] = true
+				this_event[9] = not is_self_damage
 				this_event[10] = overkill
 				this_event[11] = resisted --> amount resisted (partial resist)
 				this_event[12] = blocked --> amount blocked
@@ -1065,12 +1068,14 @@ function parser:spell_dmg(token, time, who_serial, who_name, who_flags, alvo_ser
 				end
 			end
 
-			este_jogador.friendlyfire_total = este_jogador.friendlyfire_total + amount
+			if(not is_self_damage) then
+				este_jogador.friendlyfire_total = este_jogador.friendlyfire_total + amount
 
-			local friend = este_jogador.friendlyfire[alvo_name] or este_jogador:CreateFFTable(alvo_name)
+				local friend = este_jogador.friendlyfire[alvo_name] or este_jogador:CreateFFTable(alvo_name)
 
-			friend.total = friend.total + amount
-			friend.spells[spellid] =(friend.spells[spellid] or 0) + amount
+				friend.total = friend.total + amount
+				friend.spells[spellid] =(friend.spells[spellid] or 0) + amount
+			end
 
 			------------------------------------------------------------------------------------------------
 			--> damage taken
