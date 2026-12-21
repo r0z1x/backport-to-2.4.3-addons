@@ -6,7 +6,7 @@ behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `cf8024111022383f4f46ac50d9f2ff0e8031a3d9a3e46babf0c8625b083f8553` |
+| `WoW.exe` | 8 271 360 bytes | `2132cfbc8167646bc981685703f6067935131312a3ad9eb467620b8d2afdaf6c` |
 
 ## Install
 
@@ -52,6 +52,7 @@ when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 
 | **Client marker and machine ID**: at start the client keeps a Moonwell client marker and the Windows installation ID (`MachineGuid` from the registry) in its memory | read by the Moonwell server's anti-cheat |
 | **No crash in the Russian combat log**: the Russian client crashed (ERROR #132, "instruction at 0x0042C6C1") on some combat log lines, for example after Shadow Word: Death with the combat log open; the step that puts words into the right grammatical case ran away and wrote past its buffer | the line is shown normally; text without case markup (all English text) comes out exactly as before |
 | **No crash on exit**: the stock client often ends with "ERROR #132 ... ACCESS_VIOLATION at 0043DDCF" when you close it; the faulty cleanup step is skipped | the game closes without the error window; settings and addon data were already saved before that point, so nothing changes for them |
+| **No random crash in the sound engine**: the stock client could, rarely, end with "ERROR #132 ... ACCESS_VIOLATION at 007FCF5E" in the middle of play; the built-in sound engine moved its sound groups between two lists from two threads at once with no lock | those list updates now take the lock the sound engine already has; sound itself works exactly as before |
 | Authenticode signature removed | any change to the file breaks it anyway |
 
 Nothing else in the executable is changed.
