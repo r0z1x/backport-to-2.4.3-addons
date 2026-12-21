@@ -1,7 +1,8 @@
 --[[
 	Moonwell Tools
-	A thin launcher/hub that visually links MoonwellRaidAnnouncer and Moonwell Threat Meter
-	and opens their configuration from one place. It does not embed any library
+	A thin launcher/hub that visually links MoonwellRaidAnnouncer, Moonwell Threat Meter
+	and the other parts (Moonwell Raid Tools among them) and opens their configuration
+	from one place. It does not embed any library
 	and only calls the public entry points of the two addons, so both stay
 	independent and updatable.
 ]]
@@ -16,7 +17,7 @@ local ICON = "Interface\\AddOns\\MoonwellTools\\logo"
 -- shows it directly instead of GetAddOnMetadata("Version"), which the client only
 -- re-reads from the .toc on a full restart (not on /reload). Raise by 1 on every
 -- release and bump ## Version in the .toc to match.
-local VERSION = 3
+local VERSION = 4
 
 local defaults = {
 	minimapAngle = 200,   -- degrees around the minimap
@@ -110,6 +111,16 @@ local function OpenPallyPowerConfig()
 		PallyPower:OpenConfigWindow()
 	else
 		DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Moonwell Tools:|r PallyPower not loaded.")
+	end
+end
+
+-- Moonwell Raid Tools (raid notes, visual notes, reminders, raid check): its own
+-- options window. GMRT is absent off Moonwell and when its box is unticked.
+local function OpenRaidTools()
+	if _G.GMRT and GMRT.Options and GMRT.Options.Open then
+		GMRT.Options:Open()
+	else
+		DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Moonwell Tools:|r Raid Tools not loaded.")
 	end
 end
 
@@ -225,6 +236,24 @@ local MODULE_TOGGLES = {
 			end
 		end,
 	},
+	RaidTools = {
+		-- MRT reads MoonwellToolsDB.modules.MRT itself when the interface loads
+		-- (MRT243.IsOff) and stays silent if it is false: it cannot be stopped on the
+		-- fly, so a change takes effect after /reload.
+		present   = function() return _G.MRT243 ~= nil end,
+		isEnabled = function()
+			local m = MoonwellToolsDB and MoonwellToolsDB.modules
+			return not (m and m.MRT == false)
+		end,
+		setEnabled = function(v)
+			MoonwellToolsDB.modules = MoonwellToolsDB.modules or {}
+			MoonwellToolsDB.modules.MRT = v and true or false
+			DEFAULT_CHAT_FRAME:AddMessage("|cff40c0f0Moonwell Tools:|r Raid Tools " ..
+				(v and "включится" or "выключится") .. " после /reload.")
+		end,
+		-- the launcher button follows the box only after /reload: until then MRT runs as it was loaded
+		buttonOn  = function() return _G.GMRT ~= nil and _G.GMRT.Options and _G.GMRT.Options.Open ~= _G.GMRT.NULLfunc end,
+	},
 }
 
 -- Re-apply saved module disables that the module itself does not persist across
@@ -265,6 +294,7 @@ local function AttachToggle(parent, button, key, tooltip)
 			cb:SetChecked(on)
 			-- The module is off when unchecked, so grey out its launcher button too:
 			-- a disabled module shouldn't be openable/usable from the panel.
+			if a.buttonOn then on = a.buttonOn() end
 			if on then button:Enable() else button:Disable() end
 		else
 			cb:SetChecked(false)
@@ -291,7 +321,7 @@ end
 local function CreatePanel()
 	local f = CreateFrame("Frame", "MoonwellToolsPanel", UIParent)
 	f:SetWidth(205)
-	f:SetHeight(224)
+	f:SetHeight(252)
 	f:SetBackdrop({
 		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
 		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -334,6 +364,7 @@ local function CreatePanel()
 		if arg1 == "RightButton" then OpenPallyPowerConfig() else OpenPallyPower() end
 	end)
 	AttachToggle(f, ppBtn, "PallyPower", "Enable / disable PallyPower  (button: L=open, R=config)")
+	AttachToggle(f, MakeButton(f, "Raid Tools", OpenRaidTools, -184), "RaidTools", "Enable / disable Raid Tools: notes, visual notes, reminders (after /reload)")
 
 	-- Version line at the bottom of the panel.
 	local version = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -446,6 +477,8 @@ SlashCmdList["MOONWELLTOOLS"] = function(msg)
 		OpenBossMods()
 	elseif msg == "threat" then
 		OpenThreatMeter()
+	elseif msg == "mrt" or msg == "raid" then
+		OpenRaidTools()
 	elseif msg == "version" or msg == "ver" then
 		DEFAULT_CHAT_FRAME:AddMessage("|cff40c0f0Moonwell Tools:|r версия v" .. VERSION .. ".0"
 			.. (newestSeen > VERSION and (" |cffff2020(доступна v" .. newestSeen .. ".0)|r") or ""))
