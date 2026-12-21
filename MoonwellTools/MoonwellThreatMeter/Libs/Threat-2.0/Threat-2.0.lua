@@ -787,8 +787,40 @@ end
 --  string - UnitID to check melee range for
 -- Notes:
 -- Returns true if the unit is within 10 yards
+-- Moonwell: a hunter is judged by his melee hits instead. He weaves at the
+-- edge of the boss's reach, further than 10 yards from the centre of a big
+-- boss, so the distance check left him on the ranged 130% rule while the
+-- server already held him to the melee 110%. A melee hit (swing, Raptor
+-- Strike, Mongoose Bite, Wing Clip, Counterattack, Disengage) within the last
+-- MELEE_WEAVE_WINDOW seconds = melee range; none = ranged.
 ------------------------------------------------------------------------
+local MELEE_WEAVE_WINDOW = 6
+local lastMeleeHitAt = 0
+local isHunter = select(2, UnitClass("player")) == "HUNTER"
+
+if isHunter then
+	local meleeSpells = {}
+	for _, id in ipairs({2973, 1495, 2974, 19306, 781}) do	-- Raptor Strike, Mongoose Bite, Wing Clip, Counterattack, Disengage
+		local name = GetSpellInfo(id)
+		if name then meleeSpells[name] = true end
+	end
+	local frame = ThreatLib.meleeWeaveFrame or CreateFrame("Frame")
+	ThreatLib.meleeWeaveFrame = frame
+	frame:UnregisterAllEvents()
+	frame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+	frame:SetScript("OnEvent", function(self, event, timestamp, subEvent, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, spellId, spellName)
+		if srcGUID ~= UnitGUID("player") then return end
+		if subEvent == "SWING_DAMAGE" or subEvent == "SWING_MISSED"
+			or ((subEvent == "SPELL_DAMAGE" or subEvent == "SPELL_MISSED" or subEvent == "SPELL_CAST_SUCCESS") and meleeSpells[spellName]) then
+			lastMeleeHitAt = GetTime()
+		end
+	end)
+end
+
 function ThreatLib:UnitInMeleeRange(unitID)
+	if isHunter then
+		return UnitExists(unitID) and (GetTime() - lastMeleeHitAt) < MELEE_WEAVE_WINDOW
+	end
 	return UnitExists(unitID) and UnitIsVisible(unitID) and CheckInteractDistance(unitID, 3)
 end
 
