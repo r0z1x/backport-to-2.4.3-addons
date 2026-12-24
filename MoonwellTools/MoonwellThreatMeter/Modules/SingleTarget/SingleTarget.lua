@@ -361,9 +361,11 @@ local options = {
 						SingleTarget:SetOption("AggroBar.Color.g", g)
 						SingleTarget:SetOption("AggroBar.Color.b", b)
 						SingleTarget:SetOption("AggroBar.Color.a", a)
-						local bar = SingleTarget:AcquireBar("AGGRO", true)
-						if bar then
-							bar:SetColor(r,g,b, a)
+						for _, guid in pairs({"AGGRO", "AGGRO_RANGED"}) do
+							local bar = SingleTarget:AcquireBar(guid, true)
+							if bar then
+								bar:SetColor(r,g,b, a)
+							end
 						end
 					end				
 				}
@@ -402,6 +404,7 @@ function SingleTarget:OnEnable()
 	self:RegisterEvent("PLAYER_TARGET_CHANGED")
 	self:RegisterEvent("UNIT_TARGET")
 	self:RegisterEvent("PLAYER_LEAVING_WORLD")
+	self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 	
 	-- fill upvalues with meaningful data
 	playerGUID = UnitGUID("player")
@@ -512,6 +515,104 @@ function SingleTarget:UpdateBar(guid, threat)
 end
 
 
+-- Tank view: while the target is attacking you, every group member is measured
+-- against the threat at which the server would turn the mob to them. The server
+-- rule (ThreatManager::selectNextVictim): above 110% of the victim's threat for
+-- an attacker in melee range of the mob, above 130% for everyone else.
+local MELEE_PULL, RANGED_PULL = 1.1, 1.3
+local SWING_MEMORY = 10		-- seconds a melee hit keeps marking its owner as melee (covers hunter weaving)
+local ROSTER_REFRESH = 1	-- seconds between roster scans
+local lastSwing = {}
+-- Melee abilities of the classes that also fight from range. Raptor Strike takes
+-- the place of the white swing, so a weaving hunter may show no swing at all.
+local meleeSpells = {}
+for _, id in pairs({
+	2973, 14260, 14261, 14262, 14263, 14264, 14265, 14266, 27014,	-- Raptor Strike
+	1495, 14269, 14270, 14271, 36916,		-- Mongoose Bite
+	2974, 14267, 14268,						-- Wing Clip
+	19306, 20909, 20910, 27067,				-- Counterattack
+	17364, 32175, 32176,					-- Stormstrike
+	35395									-- Crusader Strike
+}) do meleeSpells[id] = true end
+local rosterUnits, rosterScannedAt = {}, 0
+
+local function addRosterUnit(unit)
+	local guid = UnitGUID(unit)
+	if guid then rosterUnits[guid] = unit end
+end
+
+local function rosterUnit(guid)
+	local now = GetTime()
+	if now - rosterScannedAt > ROSTER_REFRESH then
+		rosterScannedAt = now
+		for k in pairs(rosterUnits) do rosterUnits[k] = nil end
+		local raid = GetNumRaidMembers()
+		if raid > 0 then
+			for i = 1, raid do addRosterUnit("raid" .. i) end
+		else
+			for i = 1, GetNumPartyMembers() do addRosterUnit("party" .. i) end
+		end
+	end
+	return rosterUnits[guid]
+end
+
+-- The client cannot measure how far a group member is from the mob. Melee are
+-- those who swing at it, melee classes and forms, and anyone standing next to
+-- you, since you are tanking it. Pets and unknown units get the lower limit.
+local function pullLimit(guid)
+	local swing = lastSwing[guid]
+	if swing and GetTime() - swing < SWING_MEMORY then return MELEE_PULL end
+	local unit = rosterUnit(guid)
+	if not unit then return MELEE_PULL end
+	local _, class = UnitClass(unit)
+	if class == "WARRIOR" or class == "ROGUE" then return MELEE_PULL end
+	if class == "DRUID" and UnitPowerType(unit) ~= 0 then return MELEE_PULL end
+	if CheckInteractDistance(unit, 3) then return MELEE_PULL end
+	return RANGED_PULL
+end
+
+-- green: safe, yellow: 75% of the way to pulling, red: 90% and more
+local function limitColor(used)
+	if used >= 0.9 then return "|cffff3030" end
+	if used >= 0.75 then return "|cffffd100" end
+	return "|cff40ff40"
+end
+
+function SingleTarget:COMBAT_LOG_EVENT_UNFILTERED(event, timestamp, eventtype, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, spellId)
+	if not srcGUID or dstGUID ~= hostileGUID then return end
+	if eventtype == "SWING_DAMAGE" or eventtype == "SWING_MISSED"
+		or ((eventtype == "SPELL_DAMAGE" or eventtype == "SPELL_MISSED") and meleeSpells[spellId]) then
+		lastSwing[srcGUID] = GetTime()
+	end
+end
+
+local function isTanking()
+	return hostileUnit and aggroGUID and aggroGUID == playerGUID
+end
+
+-- show (limit is a number) or put away (limit is nil) one "pull aggro" line
+function SingleTarget:SetAggroLine(guid, name, limit)
+	if not limit then
+		local bar = self:AcquireBar(guid, true)
+		if bar then bar.value = 0 end
+		return
+	end
+	local bar, isNew = self:AcquireBar(guid)
+	if isNew then
+		bar:SetLabels(unpack(self:GetBarOptions()))
+		bar:SetColor(
+			self:GetOption("AggroBar.Color.r"),
+			self:GetOption("AggroBar.Color.g"),
+			self:GetOption("AggroBar.Color.b"),
+			self:GetOption("AggroBar.Color.a")
+		)
+		bar:SetLabel("TPS", "")
+	end
+	bar:SetLabel("Name", ("> %s <"):format(name))
+	bar.value = aggroThreat * limit
+	bar:SetLabel("Threat", bar:ConvertToK(bar.value))
+end
+
 function SingleTarget:ArrangeBars()
 	-- Remove all bars from the panel
 	self:ResetBars()
@@ -526,32 +627,19 @@ function SingleTarget:ArrangeBars()
 		end
 	end
 	
-	-- show aggro indicator bar
+	-- show aggro indicator bars: both limits while you tank, otherwise your own one
+	local tanking = isTanking()
 	if aggroThreat and aggroThreat > 0 and ShowAggroBar and hostileUnit then
-		local aggroBar, isNew = self:AcquireBar("AGGRO")
-		if isNew then
-			aggroBar:SetLabels(unpack(self:GetBarOptions()))
-			aggroBar:SetColor(
-				self:GetOption("AggroBar.Color.r"),
-				self:GetOption("AggroBar.Color.g"),
-				self:GetOption("AggroBar.Color.b"),
-				self:GetOption("AggroBar.Color.a")
-			)
-			aggroBar:SetLabel("Name", ("> %s <"):format(L["Pull Aggro"]))
-			aggroBar:SetLabel("TPS", "")
-		end
-		if Threat:UnitInMeleeRange(hostileUnit) then
-			aggroBar.value = aggroThreat * 1.1
-			aggroBar:SetLabel("Threat", aggroBar:ConvertToK(aggroThreat * 1.1))
+		if tanking then
+			self:SetAggroLine("AGGRO", L["Melee pull"], MELEE_PULL)
+			self:SetAggroLine("AGGRO_RANGED", L["Ranged pull"], RANGED_PULL)
 		else
-			aggroBar.value = aggroThreat * 1.3
-			aggroBar:SetLabel("Threat", aggroBar:ConvertToK(aggroThreat * 1.3))
+			self:SetAggroLine("AGGRO", L["Pull Aggro"], Threat:UnitInMeleeRange(hostileUnit) and MELEE_PULL or RANGED_PULL)
+			self:SetAggroLine("AGGRO_RANGED")
 		end
 	else
-		local aggroBar = self:AcquireBar("AGGRO", true)
-		if aggroBar then
-			aggroBar.value = 0
-		end
+		self:SetAggroLine("AGGRO")
+		self:SetAggroLine("AGGRO_RANGED")
 	end
 	
 	-- show title bar (if enabled)
@@ -615,7 +703,16 @@ function SingleTarget:ArrangeBars()
 			local visPct = value / aggroThreat
 			
 			-- update threat labels
-			if NormalizeTo100 then
+			if tanking and bar.guid ~= playerGUID and bar.guid ~= "AGGRO" and bar.guid ~= "AGGRO_RANGED" then
+				-- threat against this player's own limit: "95/110", or what is left to it: "-15%"
+				local limit = pullLimit(bar.guid)
+				local color = limitColor(visPct / limit)
+				if NormalizeTo100 then
+					bar:SetLabel("%", ("%s%.0f/%.0f|r"):format(color, visPct * 100, limit * 100))
+				else
+					bar:SetLabel("%", ("%s%.0f%%|r"):format(color, (visPct - limit) * 100))
+				end
+			elseif NormalizeTo100 then
 				bar:SetLabel("%", ("%.0f%%"):format(visPct * 100))
 			else
 				bar:SetLabel("%", ("%.0f%%"):format((visPct - 1) * 100))
@@ -678,7 +775,7 @@ function SingleTarget:UpdateTPS()
 	local target_guid = UnitGUID(hostileUnit)
 	if not target_guid then return end
 	for k, bar in pairs(bars) do
-		if not bar.isTitle and bar.frame:IsVisible() and bar.guid ~= "AGGRO" then
+		if not bar.isTitle and bar.frame:IsVisible() and bar.guid ~= "AGGRO" and bar.guid ~= "AGGRO_RANGED" then
 			bar:SetLabel("TPS", ("%2.0f"):format(Threat:GetTPS(bar.guid, target_guid)))
 		end
 	end
@@ -715,6 +812,7 @@ function SingleTarget:PLAYER_TARGET_CHANGED()
 	hostileUnit = nil
 	aggroGUID = nil
 	aggroThreat = nil
+	for k in pairs(lastSwing) do lastSwing[k] = nil end
 	
 	-- stop our whacky unit timer
 	if timers.TargetTargetCheck then

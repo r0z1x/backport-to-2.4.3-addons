@@ -53,7 +53,7 @@ function pullout_cls:UpdateLayout()
 		self.frame:Hide()
 	end
 	local tankThreat
-	if self.guid == "AGGRO" then
+	if self.guid == "AGGRO" or self.guid == "AGGRO_RANGED" then
 		local tankGUID = UnitGUID("targettarget")
 		if tankGUID then
 			tankThreat = Threat:GetThreat(tankGUID, targetGUID)
