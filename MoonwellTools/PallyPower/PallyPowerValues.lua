@@ -1,7 +1,12 @@
 local L = LibStub("AceLocale-3.0"):GetLocale("PallyPower")
 
-PallyPower.commPrefix = "PLPWR"
+-- "PLPWR" belongs to the original 2.4.3 PallyPower (2.01.00). Its blessing ids and
+-- commands differ from this version, so copies of this version talk to each other on
+-- a prefix of their own, and "PLPWR" carries the old format (see PallyPower.lua).
+PallyPower.commPrefix = "PLPWR2"
+PallyPower.legacyPrefix = "PLPWR"
 C_ChatInfo.RegisterAddonMessagePrefix(PallyPower.commPrefix)
+C_ChatInfo.RegisterAddonMessagePrefix(PallyPower.legacyPrefix)
 
 -- 2.4.3 (Moonwell): give pets their own column instead of folding them into the
 -- owner's class (isBCC path). The code already treats class 10 as PET on the

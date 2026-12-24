@@ -1607,30 +1607,175 @@ function PallyPower:SendSelf(sender)
 	end
 end
 
-function PallyPower:SendMessage(msg, type, target)
-	if GetNumGroupMembers() > 0 then
-		if lastMsg ~= msg then
-			lastMsg = msg
-			if type == nil then
-				-- 2.4.3 (8606) has no "INSTANCE_CHAT" addon distribution (added in
-				-- Cataclysm), and Details/WeakAuras replace the global IsInGroup with a
-				-- version that ignores the category arg, so IsInGroup(LE_PARTY_CATEGORY_
-				-- INSTANCE) wrongly reports an instance group. Use only the distributions
-				-- this client knows, else SendAddonMessage errors "Unknown addon chat type".
-				if IsInRaid() then
-					type = "RAID"
-				else
-					type = "PARTY"
-				end
-			end
-			if target then
-				ChatThrottleLib:SendAddonMessage("NORMAL", self.commPrefix, msg, "WHISPER", target)
-				--self:Debug("[Sent Message] prefix: " .. self.commPrefix .. " | msg: " .. msg .. " | type: WHISPER | target name: " .. target)
-			else
-				ChatThrottleLib:SendAddonMessage("NORMAL", self.commPrefix, msg, type)
-				--self:Debug("[Sent Message] prefix: " .. self.commPrefix .. " | msg: " .. msg .. " | type: " .. type)
+-- Exchange with the original 2.4.3 PallyPower (2.01.00) -------------------------
+-- The old addon reads "PLPWR" from PARTY/RAID only (never WHISPER), does not know
+-- PASSIGN, wants SYMCOUNT and FREEASSIGN as separate messages, and numbers the
+-- blessings Wisdom, Might, Salvation, Light, Kings, Sanctuary (no Sacrifice).
+local TO_LEGACY = {[0] = 0, 1, 2, 5, 3, 4, 6, 0}
+local FROM_LEGACY = {[0] = 0, 1, 2, 4, 5, 3, 6}
+local LEGACY_CLASSES = 10
+
+local newPeers = {} -- players heard on commPrefix: their "PLPWR" copies are ignored
+local portPeers = {} -- players with a build of this version that predates commPrefix
+local lastSelf = {}
+local legacyOnly = false
+
+local function MapSkill(map, skill)
+	return map[tonumber(skill) or 0] or 0
+end
+
+local function MapAssign(map, assign)
+	return (string.gsub(assign, "%d", function(d)
+		local id = MapSkill(map, d)
+		return id == 0 and "n" or tostring(id)
+	end))
+end
+
+-- "SELF <rank+talent pairs by blessing>@<blessing by class>[@<spec>]"
+local function MapSelf(map, msg)
+	local _, _, numbers, assign = strfind(msg, "^SELF ([0-9a-fn]*)@([0-9n]*)")
+	if not numbers then
+		return nil
+	end
+	local pairsById = {}
+	for i = 1, 6 do
+		local pair = strsub(numbers, i * 2 - 1, i * 2)
+		pairsById[map[i]] = #pair == 2 and pair or "nn"
+	end
+	return "SELF " .. table.concat(pairsById, "", 1, 6) .. "@" .. MapAssign(map, assign)
+end
+
+local function MapNormal(map, msg)
+	local list = {}
+	for pname, class, tname, skill in string.gmatch(strsub(msg, 9), "([^@]*) ([^@]*) ([^@]*) ([^@]*)") do
+		tinsert(list, format("%s %s %s %d", pname, class, tname, MapSkill(map, skill)))
+	end
+	return "NASSIGN " .. table.concat(list, "@")
+end
+
+-- commands that both versions share, with the blessing ids renumbered
+local function MapCommon(map, msg)
+	if strfind(msg, "^SELF ") then
+		return MapSelf(map, msg)
+	elseif strfind(msg, "^NASSIGN ") then
+		return MapNormal(map, msg)
+	end
+	local _, _, head, skill = strfind(msg, "^(M?ASSIGN .*) (%d+)$")
+	if head then
+		return head .. " " .. MapSkill(map, skill)
+	end
+end
+
+-- our message -> list of messages for the old addon (empty: it has no counterpart)
+local function ToLegacy(msg)
+	if msg == "REQ" then
+		return {msg}
+	elseif strfind(msg, "^CLEAR") then
+		return {"CLEAR"}
+	elseif strfind(msg, "^FREEASSIGN") then
+		local _, _, free, symbols = strfind(msg, "^FREEASSIGN (%a+) | SYMCOUNT (%d+)")
+		return free and {"SYMCOUNT " .. symbols, "FREEASSIGN " .. free} or {}
+	elseif strfind(msg, "^PASSIGN") then
+		local _, _, name, assign = strfind(msg, "^PASSIGN (.*)@([0-9n]*)")
+		if not name then
+			return {}
+		end
+		-- most common blessing for every class at once, then the classes that differ
+		local skills, count, common = {}, {}, 0
+		for i = 1, LEGACY_CLASSES do
+			local id = MapSkill(TO_LEGACY, strsub(assign, i, i))
+			skills[i] = id
+			count[id] = (count[id] or 0) + 1
+			if count[id] > (count[common] or 0) then
+				common = id
 			end
 		end
+		local list = {"MASSIGN " .. name .. " " .. common}
+		for i = 1, LEGACY_CLASSES do
+			if skills[i] ~= common then
+				tinsert(list, "ASSIGN " .. name .. " " .. i .. " " .. skills[i])
+			end
+		end
+		return list
+	end
+	return {MapCommon(TO_LEGACY, msg)}
+end
+
+-- message of the old addon -> our format (nil: nothing to do)
+local function FromLegacy(msg)
+	if msg == "CLEARROLES" then
+		return nil -- would match "^CLEAR" and wipe the assignments
+	end
+	return MapCommon(FROM_LEGACY, msg) or msg
+end
+
+-- only a build of this version sends these on "PLPWR"
+local function IsPortMessage(msg, distribution)
+	return distribution == "WHISPER" or msg == "CLEAR SKIP" or strfind(msg, "^PASSIGN") or strfind(msg, "^ASELF") or
+		strfind(msg, "^AASSIGN") or strfind(msg, "^PPLEADER") or strfind(msg, "| SYMCOUNT")
+end
+
+function PallyPower:ParseLegacyMessage(sender, msg, distribution)
+	if sender == self.player or newPeers[sender] then
+		return
+	end
+	if msg == "REQ" then
+		-- the old addon ignores whispers: answer to the group, in its format only
+		legacyOnly = true
+		self:SendSelf()
+		legacyOnly = false
+		return
+	end
+	if not portPeers[sender] and IsPortMessage(msg, distribution) then
+		portPeers[sender] = true
+		-- the SELF before this message was read with the old ids: read it again
+		if lastSelf[sender] then
+			self:ParseMessage(sender, lastSelf[sender])
+		end
+	end
+	if strfind(msg, "^SELF ") then
+		lastSelf[sender] = msg
+	end
+	if not portPeers[sender] then
+		msg = FromLegacy(msg)
+	end
+	if msg then
+		self:ParseMessage(sender, msg)
+	end
+end
+
+function PallyPower:ForgetPeers()
+	twipe(newPeers)
+	twipe(portPeers)
+	twipe(lastSelf)
+end
+
+function PallyPower:SendMessage(msg, type, target)
+	if GetNumGroupMembers() == 0 then
+		return
+	end
+	if not legacyOnly then
+		if lastMsg == msg then
+			return
+		end
+		lastMsg = msg
+	end
+	-- 2.4.3 (8606) has no "INSTANCE_CHAT" addon distribution (added in
+	-- Cataclysm), and Details/WeakAuras replace the global IsInGroup with a
+	-- version that ignores the category arg, so IsInGroup(LE_PARTY_CATEGORY_
+	-- INSTANCE) wrongly reports an instance group. Use only the distributions
+	-- this client knows, else SendAddonMessage errors "Unknown addon chat type".
+	if target then
+		ChatThrottleLib:SendAddonMessage("NORMAL", self.commPrefix, msg, "WHISPER", target)
+		return
+	end
+	type = type or (IsInRaid() and "RAID" or "PARTY")
+	-- one queue for both prefixes: the commPrefix copy has to arrive first
+	if not legacyOnly then
+		ChatThrottleLib:SendAddonMessage("NORMAL", self.commPrefix, msg, type, nil, self.commPrefix)
+	end
+	for _, text in ipairs(ToLegacy(msg)) do
+		ChatThrottleLib:SendAddonMessage("NORMAL", self.legacyPrefix, text, type, nil, self.commPrefix)
 	end
 end
 
@@ -1672,12 +1817,18 @@ function PallyPower:ZONE_CHANGED_NEW_AREA()
 end
 
 function PallyPower:CHAT_MSG_ADDON(event, prefix, message, distribution, source)
-	local sender = Ambiguate(source, "none")
-	if prefix == self.commPrefix then
-	--self:Debug("[EVENT: CHAT_MSG_ADDON] prefix: "..prefix.." | message: "..message.." | distribution: "..distribution.." | sender: "..sender)
+	if prefix ~= self.commPrefix and prefix ~= self.legacyPrefix then
+		return
 	end
-	if prefix == self.commPrefix and (distribution == "PARTY" or distribution == "RAID" or distribution == "INSTANCE_CHAT" or distribution == "WHISPER") and sender then
+	local sender = Ambiguate(source, "none")
+	if not sender or not (distribution == "PARTY" or distribution == "RAID" or distribution == "INSTANCE_CHAT" or distribution == "WHISPER") then
+		return
+	end
+	if prefix == self.commPrefix then
+		newPeers[sender] = true
 		self:ParseMessage(sender, message)
+	else
+		self:ParseLegacyMessage(sender, message, distribution)
 	end
 end
 
@@ -1742,6 +1893,7 @@ end
 
 function PallyPower:GROUP_LEFT(event)
 	--self:Debug("[Event] GROUP_LEFT")
+	self:ForgetPeers()
 	AllPallys = {}
 	SyncList = {}
 	PallyPower_NormalAssignments = {}
@@ -1873,7 +2025,8 @@ function PallyPower:ParseMessage(sender, msg)
 	if strfind(msg, "^SELF") then
 		PallyPower_NormalAssignments[sender] = {}
 		PallyPower_Assignments[sender] = {}
-		AllPallys[sender] = {}
+		-- the old addon never sends auras or cooldowns, keep the tables present
+		AllPallys[sender] = {AuraInfo = {}, CooldownInfo = {}}
 		self:SyncAdd(sender)
 		local _, _, numbers, assign = strfind(msg, "SELF ([0-9a-fn]*)@([0-9n]*)")
 		for i = 1, 6 do
