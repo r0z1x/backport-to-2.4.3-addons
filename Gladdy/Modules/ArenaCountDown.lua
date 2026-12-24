@@ -97,15 +97,18 @@ function ACDFrame:CHAT_MSG_BG_SYSTEM_NEUTRAL(arg1)
             countdown = 11;
             return ;
         end
-        if (string.find(arg1, "One minute until the Arena battle begins!")) then
+        if (string.find(arg1, "One minute until the Arena battle begins!", 1, true)
+                or string.find(arg1, "1 минута до начала боя на арене!", 1, true)) then
             self.countdown = 60;
             return ;
         end
-        if (string.find(arg1, "Thirty seconds until the Arena battle begins!")) then
+        if (string.find(arg1, "Thirty seconds until the Arena battle begins!", 1, true)
+                or string.find(arg1, "30 секунд до начала боя на арене!", 1, true)) then
             self.countdown = 30;
             return ;
         end
-        if (string.find(arg1, "Fifteen seconds until the Arena battle begins!")) then
+        if (string.find(arg1, "Fifteen seconds until the Arena battle begins!", 1, true)
+                or string.find(arg1, "15 секунд до начала боя на арене!", 1, true)) then
             self.countdown = 15;
             return ;
         end
@@ -121,7 +124,8 @@ function ACDFrame:CHAT_MSG_BG_SYSTEM_NEUTRAL(arg1)
             return ;
         end
         -- the gates may open before the announced time (both teams ready): stop counting
-        if (string.find(arg1, "The Arena battle has begun!")) then
+        if (string.find(arg1, "The Arena battle has begun!", 1, true)
+                or string.find(arg1, "Бой на арене начинается!", 1, true)) then
             self.countdown = 0;
             return ;
         end
