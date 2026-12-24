@@ -581,13 +581,29 @@ local function setNormal(pally, classID, targetName, blessing)
 	PallyPower:SendNormalBlessings(pally, classID, targetName)
 end
 
--- a member's wishlist, with Light stripped if there's no Holy paladin to cast it well
-local function filteredWishlist(m, hasHolyPaladin)
-	local wish = NS.Rules:WishlistForMember(m)
-	if hasHolyPaladin then return wish end
+-- blessings somebody can supply to this class: whatever a controllable paladin
+-- casts, plus the greaters the locked paladins already hold
+local function availableBlessings(classID, pallys, ratings, locked)
+	local available = {}
+	for _, p in ipairs(pallys) do
+		for b = 1, 6 do
+			if ratings[p].castable[b] then available[b] = true end
+		end
+	end
+	for _, lp in ipairs(locked) do
+		local g = PallyPower_Assignments[lp] and PallyPower_Assignments[lp][classID]
+		if g and g > 0 then available[g] = true end
+	end
+	return available
+end
+
+-- a member's wishlist without the blessings nobody can supply (the top-N cutoff
+-- would spend a slot on them, e.g. Sanctuary with no Protection paladin around),
+-- and with Light stripped if there's no Holy paladin to cast it well
+local function filteredWishlist(m, hasHolyPaladin, available)
 	local out = {}
-	for _, b in ipairs(wish) do
-		if b ~= LIGHT then out[#out + 1] = b end
+	for _, b in ipairs(NS.Rules:WishlistForMember(m)) do
+		if available[b] and (hasHolyPaladin or b ~= LIGHT) then out[#out + 1] = b end
 	end
 	return out
 end
@@ -707,6 +723,7 @@ local function computeOverrides(members, pallys, ratings, selfOnly, hasHolyPalad
 			greaterOf[p] = (PallyPower_Assignments[p] and PallyPower_Assignments[p][classID]) or 0
 		end
 
+		local available = availableBlessings(classID, pallys, ratings, locked)
 		local tanks, others = {}, {}
 		for _, m in ipairs(members[classID]) do
 			if not m.isPet then
@@ -726,7 +743,7 @@ local function computeOverrides(members, pallys, ratings, selfOnly, hasHolyPalad
 		end
 
 		for _, m in ipairs(seq) do
-			local wish = filteredWishlist(m, hasHolyPaladin)
+			local wish = filteredWishlist(m, hasHolyPaladin, available)
 			D(("  member %s (%s/%s, tank=%s) wish=[%s]"):format(
 				shortName(m.name), m.class, tostring(m.spec), tostring(m.isTank), listStr(wish)))
 
@@ -932,10 +949,11 @@ local function reseatGreaters(members, pallys, ratings, hasHolyPaladin, locked)
 		-- unique controllable wishlists with multiplicity (same derivation as
 		-- computeOverrides; locked contributions are constant under a reseat)
 		local totalN = #pallys + #locked
+		local available = availableBlessings(classID, pallys, ratings, locked)
 		local wishlists, seen = {}, {}
 		for _, m in ipairs(members[classID]) do
 			if not m.isPet then
-				local wish = filteredWishlist(m, hasHolyPaladin)
+				local wish = filteredWishlist(m, hasHolyPaladin, available)
 				local topNWish = {}
 				for i = 1, math.min(totalN, #wish) do topNWish[i] = wish[i] end
 				local lockedProvides = {}

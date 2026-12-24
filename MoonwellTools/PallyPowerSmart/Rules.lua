@@ -50,7 +50,7 @@ Rules.SpecGroups = {
 	WARRIOR = {
 		{key = "TANK", label = "Tank", specs = {"PROT"}, tankOnly = true,
 		 defaults = W and {{3, true}, {2, true}, {4, true}, {1, true}}
-		            or  {{3, true}, {2, true}, {5, true}, {6, true}, {1, true}, {4, false}}},
+		            or  {{3, true}, {2, true}, {6, true}, {5, true}, {1, true}, {4, false}}},
 		{key = "DPS", label = "DPS", specs = {"ARMS", "FURY"}, isDefault = true,
 		 defaults = W and {{2, true}, {3, true}, {1, true}, {4, true}}
 		            or  {{4, true}, {2, true}, {3, true}, {1, true}, {5, true}, {6, true}}},
@@ -71,7 +71,7 @@ Rules.SpecGroups = {
 	DRUID = {
 		{key = "TANK", label = "Tank", specs = {"FERAL_TANK"}, tankOnly = true,
 		 defaults = W and {{3, true}, {2, true}, {1, true}, {4, true}}
-		            or  {{3, true}, {2, true}, {5, true}, {6, true}, {1, true}, {4, false}}},
+		            or  {{3, true}, {2, true}, {6, true}, {5, true}, {1, true}, {4, false}}},
 		{key = "BALANCE", label = "Balance", specs = {"BALANCE"},
 		 defaults = W and {{1, true}, {3, true}, {2, true}, {4, true}}
 		            or  {{4, true}, {3, true}, {1, true}, {5, true}, {6, true}, {2, true}}},
@@ -88,7 +88,7 @@ Rules.SpecGroups = {
 		            or  {{3, true}, {4, true}, {1, true}, {5, true}, {6, true}, {2, true}}},
 		{key = "PROT", label = "Prot", specs = {"PROT"},
 		 defaults = W and {{3, true}, {2, true}, {1, true}, {4, true}}
-		            or  {{3, true}, {6, true}, {5, true}, {2, true}, {1, true}, {4, false}}},
+		            or  {{3, true}, {6, true}, {2, true}, {5, true}, {1, true}, {4, false}}},
 		{key = "RET", label = "Ret", specs = {"RET"},
 		 defaults = W and {{2, true}, {3, true}, {1, true}, {4, true}}
 		            or  {{4, true}, {2, true}, {3, true}, {1, true}, {5, true}, {6, true}}},
