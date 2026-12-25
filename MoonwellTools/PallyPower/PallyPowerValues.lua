@@ -254,17 +254,31 @@ PallyPower.BlessingIcons = PallyPower.isWrath and {
 	[3] = "Interface\\Icons\\Spell_Magic_GreaterBlessingofKings",
 	[4] = "Interface\\Icons\\Spell_Holy_GreaterBlessingofSanctuary"
 } or {
-	-- 2.4.3 (8606): the "GreaterBlessingof*" icon textures don't exist on this
-	-- client (they render as green). Use the classic blessing icons instead.
+	-- 2.4.3 (8606): the greater blessing icons. The files are in the client
+	-- (locale MPQ, Interface\Icons) and Spell.dbc points the six spells at them.
 	[-1] = "",
-	[1] = "Interface\\Icons\\Spell_Holy_SealOfWisdom",
-	[2] = "Interface\\Icons\\Spell_Holy_FistOfJustice",
-	[3] = "Interface\\Icons\\Spell_Magic_MageArmor",
-	[4] = "Interface\\Icons\\Spell_Holy_SealOfSalvation",
-	[5] = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02",
-	[6] = "Interface\\Icons\\Spell_Nature_LightningShield",
+	[1] = "Interface\\Icons\\Spell_Holy_GreaterBlessingofWisdom",
+	[2] = "Interface\\Icons\\Spell_Holy_GreaterBlessingofKings",
+	[3] = "Interface\\Icons\\Spell_Magic_GreaterBlessingofKings",
+	[4] = "Interface\\Icons\\Spell_Holy_GreaterBlessingofSalvation",
+	[5] = "Interface\\Icons\\Spell_Holy_GreaterBlessingofLight",
+	[6] = "Interface\\Icons\\Spell_Holy_GreaterBlessingofSanctuary",
 	[7] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice"
 }
+
+-- 2.4.3: where the client answers, take the greater blessing icon from its own
+-- spell data, so it is the picture the buff itself has. The 10 minute blessings
+-- keep theirs in NormalBlessingIcons.
+if not PallyPower.isWrath then
+	-- Wisdom, Might, Kings, Salvation, Light, Sanctuary
+	local greaterIds = {25894, 25782, 25898, 25895, 25890, 25899}
+	for i, id in ipairs(greaterIds) do
+		local _, _, icon = GetSpellInfo(id)
+		if type(icon) == "string" and icon ~= "" then
+			PallyPower.BlessingIcons[i] = icon
+		end
+	end
+end
 
 PallyPower.NormalBlessingIcons = PallyPower.isWrath and {
 	[-1] = "",

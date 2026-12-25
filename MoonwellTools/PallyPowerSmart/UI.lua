@@ -349,6 +349,8 @@ local function buildMenu()
 		 func = function() if NS.opts.enabled then NS.Assigner:Run(true) else PallyPower:AutoAssign() end end},
 		{text = "No Salvation Heals assign (healers: Kings + Wisdom)", notCheckable = 1,
 		 func = function() UI:RunNoSalvHeals() end},
+		{text = "Hunters: Salvation assign (Salvation, Kings, Might)", notCheckable = 1,
+		 func = function() UI:RunHunterSalv() end},
 		{text = "Rescan specs", notCheckable = 1, func = function() UI:Rescan() end},
 		{text = "Announce blessings to chat", notCheckable = 1, func = function() NS.Report:Announce() end},
 		{text = "Spec report (chat)", notCheckable = 1, func = function() UI:PrintReport() end},
@@ -530,6 +532,43 @@ function UI:CreateNoSalvHealsButton()
 	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- Smart-Assign in "Hunters: Salvation" mode (see Rules.hunterSalvMode). Ctrl adds the
+-- No Salvation Heals rule, so both modes can be used in one run.
+function UI:RunHunterSalv()
+	if InCombatLockdown() then return end
+	if not NS.opts.enabled then
+		NS.Print("Smart mode is off; enable it to use Hunters: Salvation assign.")
+		return
+	end
+	NS.Assigner:Run(false, IsControlKeyDown(), true)
+end
+
+-- Sits right above the No Salvation Heals button; the blessings frame grows by one
+-- button row (PallyPower.extraBottomHeight) so it does not cover the last paladin.
+function UI:CreateHunterSalvButton()
+	local below = _G["PallyPowerSmartNoSalvHealsBtn"]
+	if not below or _G["PallyPowerSmartHunterSalvBtn"] then return end
+	local btn = CreateFrame("Button", "PallyPowerSmartHunterSalvBtn", PallyPowerBlessingsFrame, "GameMenuButtonTemplate")
+	btn:SetWidth(140)
+	btn:SetHeight(20)
+	btn:SetText("Hunters: Salvation")
+	btn:SetNormalFontObject("GameFontNormalSmall")
+	btn:SetHighlightFontObject("GameFontHighlightSmall")
+	btn:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 2)
+	btn:SetScript("OnClick", function() UI:RunHunterSalv() end)
+	btn:SetScript("OnEnter", function(self)
+		if PallyPower.opt and not PallyPower.opt.ShowTooltips then return end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Smart-Assign: Hunters with Salvation", 1, 1, 1)
+		GameTooltip:AddLine("Same as Smart-Assign, but hunters get Salvation first, then Kings, then Might.", nil, nil, nil, true)
+		GameTooltip:AddLine("One paladin: Salvation. Two: + Kings. Three: + Might.", 0.9, 0.8, 0.4, true)
+		GameTooltip:AddLine("Ctrl: also No Salvation Heals", 0.5, 0.8, 0.5)
+		GameTooltip:Show()
+	end)
+	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	PallyPower.extraBottomHeight = 22
+end
+
 function UI:Init()
 	button = findAutoAssignButton()
 	if not button then
@@ -538,6 +577,8 @@ function UI:Init()
 	end
 	local okC, errC = pcall(function() UI:CreateNoSalvHealsButton() end)
 	if not okC then NS.Print("No Salvation Heals button init failed: " .. tostring(errC)) end
+	local okHS, errHS = pcall(function() UI:CreateHunterSalvButton() end)
+	if not okHS then NS.Print("Hunters: Salvation button init failed: " .. tostring(errHS)) end
 	originalText = button:GetText()
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetScript("OnClick", onClick)
@@ -597,6 +638,8 @@ function UI:SlashCommand(input)
 		self:ImprovedCmd(rest)
 	elseif cmd == "nosalv" then
 		self:RunNoSalvHeals()
+	elseif cmd == "huntersalv" then
+		self:RunHunterSalv()
 	elseif cmd == "report" then
 		self:PrintReport()
 	elseif cmd == "blessings" or cmd == "buffs" then
@@ -630,6 +673,6 @@ function UI:SlashCommand(input)
 		NS.PriorityPanel:RefreshAllColumns()
 		NS.Print("All priorities reset to defaults.")
 	else
-		NS.Print("Commands: assign | pvp | nosalv | improved | specs | setspec <name> <spec> | clearspec <name> | blessings | announce | report | rescan | toggle | menu | panel | log | debug | reset")
+		NS.Print("Commands: assign | pvp | nosalv | huntersalv | improved | specs | setspec <name> <spec> | clearspec <name> | blessings | announce | report | rescan | toggle | menu | panel | log | debug | reset")
 	end
 end

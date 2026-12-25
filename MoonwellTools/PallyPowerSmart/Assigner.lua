@@ -1169,10 +1169,11 @@ local function warnLockedImproved(pallys, ratings, locked)
 	end
 end
 
-function Assigner:Run(pvp, noSalvHeals)
+function Assigner:Run(pvp, noSalvHeals, hunterSalv)
 	if InCombatLockdown() then return end
 	pvp = pvp and true or false
 	noSalvHeals = noSalvHeals and true or false
+	hunterSalv = hunterSalv and true or false
 
 	if debugMode then wipe(debugLog) end
 
@@ -1247,6 +1248,8 @@ function Assigner:Run(pvp, noSalvHeals)
 	if pvp then D("PvP mode: Salvation demoted to bottom priority") end
 	-- sticky until the next run (the blessing report reads the same wishlists)
 	NS.Rules.noSalvHealsMode = noSalvHeals
+	NS.Rules.hunterSalvMode = hunterSalv
+	if hunterSalv then D("Hunter Salvation mode: hunters want Salvation > Kings > Might") end
 	if noSalvHeals then D("No Salvation Heals mode: Salvation removed from healer wishlists") end
 
 	D("--- building column priority lists ---")
@@ -1360,6 +1363,7 @@ function Assigner:Run(pvp, noSalvHeals)
 			local modeLabel = selfOnly and " |cffff9900(self only)|r" or ""
 			local pvpLabel = pvp and " |cff33ccff(PvP: Salv last)|r" or ""
 			if noSalvHeals then pvpLabel = pvpLabel .. " |cff33ccff(heals: no Salv)|r" end
+			if hunterSalv then pvpLabel = pvpLabel .. " |cff33ccff(hunters: Salv)|r" end
 			local lightLabel = (not hasHolyPaladin) and " |cffff9900(no Holy: Light off)|r" or ""
 			local promoLabel = totalPromotions > 0
 				and (" |cff44dd44(%d promoted)|r"):format(totalPromotions) or ""

@@ -286,6 +286,12 @@ Rules.HealerGroups = {
 	PALADIN_HOLY = true,
 }
 
+-- "Hunters: Salvation" mode (separate button): hunters get Salvation first, then
+-- Kings, then Might, whatever the priority panel says. Kings stands above Might on
+-- purpose: the stamina keeps them alive in Sunwell. Sticky like noSalvHealsMode.
+Rules.hunterSalvMode = false
+Rules.HunterSalvOrder = {4, 3, 2}
+
 function Rules:IsNeverBless(class, blessingID)
 	local n = self.NeverBless[class]
 	return (n and n[blessingID]) and true or false
@@ -298,6 +304,14 @@ function Rules:WishlistForGroup(class, groupKey, isTank)
 	for _, entry in ipairs(prios) do
 		if entry[2] and not (never and never[entry[1]]) then
 			list[#list + 1] = entry[1]
+		end
+	end
+	if self.hunterSalvMode and class == "HUNTER" then
+		local rest = list
+		list = {}
+		for _, b in ipairs(self.HunterSalvOrder) do list[#list + 1] = b end
+		for _, b in ipairs(rest) do
+			if b ~= 4 and b ~= 3 and b ~= 2 then list[#list + 1] = b end
 		end
 	end
 	if isTank then

@@ -16,6 +16,40 @@ local LCD = (PallyPower.isVanilla) and LibStub("LibClassicDurations", true)
 -- addon consumes: name, icon, count, dispelType, duration, expirationTime
 -- (expirationTime absolute = GetTime() + timeLeft), so `expire - GetTime()`
 -- callers recover the remaining time correctly.
+-- 2.4.3: UnitBuff gives timeLeft only for a buff this client saw the player
+-- cast. It is lost on /reload and never there for another paladin's blessing.
+-- The player's own buff list still knows the time, so ask it by buff name.
+local function PlayerBuffTimeLeft(buffName)
+	if not (GetPlayerBuff and GetPlayerBuffName and GetPlayerBuffTimeLeft) then return nil end
+	for i = 1, 40 do
+		local index, untilCancelled = GetPlayerBuff(i, "HELPFUL")
+		if not index or index <= 0 then return nil end
+		if GetPlayerBuffName(index) == buffName then
+			if untilCancelled == 1 then return nil end
+			local left = GetPlayerBuffTimeLeft(index)
+			return (left and left > 0) and left or nil
+		end
+	end
+	return nil
+end
+
+-- 2.4.3: another paladin's blessing has no time in UnitBuff at all. The combat
+-- log shows every blessing cast nearby, so the time left is counted from the
+-- cast: [unit name][buff name] = { GetTime() when it ends, full duration }.
+local trackedBuffs = {}
+local function TrackedBuffTime(unit, buffName)
+	local name = UnitName(unit)
+	local buffs = name and trackedBuffs[name]
+	local entry = buffs and buffs[buffName]
+	if not entry then return nil end
+	local left = entry[1] - GetTime()
+	if left <= 0 then
+		buffs[buffName] = nil
+		return nil
+	end
+	return left, entry[2]
+end
+
 local UnitAura
 do
 	local _UnitBuff, _UnitDebuff, _GetTime = UnitBuff, UnitDebuff, GetTime
@@ -28,6 +62,17 @@ do
 		else
 			local name, _, icon, count, duration, timeLeft = _UnitBuff(unit, index)
 			if not name then return nil end
+			if not (timeLeft and timeLeft > 0) and UnitIsUnit(unit, "player") then
+				timeLeft = PlayerBuffTimeLeft(name)
+			end
+			if not (timeLeft and timeLeft > 0) then
+				local left, total = TrackedBuffTime(unit, name)
+				if left then
+					timeLeft = left
+					if not (duration and duration > 0) then duration = total end
+				end
+			end
+			-- expiration 0 = the buff is there, its time is unknown
 			local expiration = (timeLeft and timeLeft > 0) and (_GetTime() + timeLeft) or 0
 			return name, icon, count, nil, duration or 0, expiration
 		end
@@ -250,6 +295,8 @@ end
 
 function PallyPower:OnEnable()
 	isPally = select(2, UnitClass("player")) == "PALADIN"
+	-- Disable cancels every timer of the addon but keeps the stale handle
+	self.buttonUpdate = nil
 
 	self.opt.enable = true
 	-- OnDisable hides the main bar frame; bring it back so UpdateLayout can re-draw
@@ -262,6 +309,9 @@ function PallyPower:OnEnable()
 	self:RegisterEvent("ZONE_CHANGED")
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 	self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+	self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+	self:RegisterEvent("PLAYER_REGEN_DISABLED")
+	self:RegisterEvent("PLAYER_REGEN_ENABLED", "ClearAutoBuffPreset")
 	-- 2.4.3: GROUP_JOINED / GROUP_LEFT / GROUP_ROSTER_UPDATE / PLAYER_ROLES_ASSIGNED
 	-- do not exist on 8606. The roster events of this client are RAID_ROSTER_UPDATE
 	-- and PARTY_MEMBERS_CHANGED; joining and leaving a group are derived from them
@@ -793,7 +843,7 @@ function PallyPowerBlessingsGrid_Update(self, elapsed)
 			i = i + 1
 			numPallys = numPallys + 1
 		end
-		PallyPowerBlessingsFrame:SetHeight(14 + 24 + 56 + (numPallys * 100) + 22 + 13 * numMaxClass)
+		PallyPowerBlessingsFrame:SetHeight(14 + 24 + 56 + (numPallys * 100) + 22 + 13 * numMaxClass + (PallyPower.extraBottomHeight or 0))
 		_G["PallyPowerBlessingsFramePlayer1"]:SetPoint("TOPLEFT", 8, -80 - 13 * numMaxClass)
 		for i = 1, PALLYPOWER_MAXCLASSES do
 			_G["PallyPowerBlessingsFrameClassGroup" .. i .. "Line"]:SetHeight(56 + 13 * numMaxClass)
@@ -1960,6 +2010,73 @@ function PallyPower:UpdateAllPallys()
 	end
 end
 
+-- Blessing name -> full duration, filled on first use (the name tables come
+-- from PallyPowerValues.lua, loaded after this file).
+local blessingDuration
+local function BlessingDuration(spellName)
+	if not blessingDuration then
+		blessingDuration = {}
+		for i = 1, 6 do
+			local normal, greater = PallyPower.Spells[i], PallyPower.GSpells[i]
+			if normal and normal ~= "" then blessingDuration[normal] = 10 * 60 end
+			if greater and greater ~= "" then blessingDuration[greater] = 30 * 60 end
+		end
+	end
+	return blessingDuration[spellName]
+end
+
+local function TrackBuff(name, spellName, duration)
+	if not name then return end
+	local buffs = trackedBuffs[name]
+	if not buffs then
+		buffs = {}
+		trackedBuffs[name] = buffs
+	end
+	buffs[spellName] = {GetTime() + duration, duration}
+end
+
+-- 2.4.3 combat log: timestamp, event, srcGUID, srcName, srcFlags, dstGUID,
+-- dstName, dstFlags, spellId, spellName, ...
+function PallyPower:COMBAT_LOG_EVENT_UNFILTERED(event, _, subevent, _, _, _, _, destName, _, _, spellName)
+	if subevent ~= "SPELL_CAST_SUCCESS" and subevent ~= "SPELL_AURA_APPLIED" and subevent ~= "SPELL_AURA_REMOVED" then
+		return
+	end
+	if type(spellName) ~= "string" or not destName then return end
+	local duration = BlessingDuration(spellName)
+	if not duration then return end
+
+	if subevent == "SPELL_AURA_REMOVED" then
+		local buffs = trackedBuffs[destName]
+		if buffs then buffs[spellName] = nil end
+		return
+	end
+
+	TrackBuff(destName, spellName, duration)
+
+	-- A greater blessing renews the buff on the whole class, and a renewed buff
+	-- gets no SPELL_AURA_APPLIED on 2.4.3: restart the time for every member of
+	-- the target's class that is in sight.
+	if subevent == "SPELL_CAST_SUCCESS" and duration > 10 * 60 then
+		for _, class in pairs(classes) do
+			local found = false
+			for _, unit in pairs(class) do
+				if unit.unitid and UnitName(unit.unitid) == destName then
+					found = true
+					break
+				end
+			end
+			if found then
+				for _, unit in pairs(class) do
+					if unit.unitid and UnitIsVisible(unit.unitid) then
+						TrackBuff(UnitName(unit.unitid), spellName, duration)
+					end
+				end
+				break
+			end
+		end
+	end
+end
+
 function PallyPower:UNIT_SPELLCAST_SUCCEEDED(event, unitTarget, spellName, spellRank)
 	-- 2.4.3: this event fires as (unit, spellName, spellRank) — there is no
 	-- castGUID/spellID. Match the cooldown spells by name instead.
@@ -2349,21 +2466,32 @@ function PallyPower:UpdateRoster()
 					if not PallyPower.petsShareBaseClass then
 						tmp.class = "PET"
 					end
-					local unitType, _, _, _, _, npcId = strsplit("-", UnitGUID(unitid))
-					-- 510: Water Elemental, 19668: Shadowfiend, 1863: Succubus, 26125: Risen Ghoul, 185317: Incubus
-					if  (unitType ~= "Pet") and (npcId == "510" or npcId == "19668" or npcId == "1863" or npcId == "26125" or npcId == "185317") then
+					-- 2.4.3: the GUID is "0x" + 16 hex digits: type (4), entry (6),
+					-- counter (6). For a real pet (F140) the entry field is the pet
+					-- number, not the creature id, so the id list works only for the
+					-- other creatures; a real pet is judged by its owner's class.
+					local guid = UnitGUID(unitid) or ""
+					local isRealPet = (strupper(strsub(guid, 3, 6)) == "F140")
+					local npcId = (not isRealPet) and tonumber(strsub(guid, 7, 12), 16) or nil
+					local ownerId = (unitid == "pet") and "player" or (gsub(unitid, "pet", ""))
+					local ownerClass = (select(2, UnitClass(ownerId)))
+					-- Mage and priest have only short-lived pets (Water Elemental,
+					-- Shadowfiend), never buffed. 510 / 19668 / 1863: the same two and
+					-- a Succubus that is not a warlock's own pet.
+					if (isRealPet and (ownerClass == "MAGE" or ownerClass == "PRIEST")) or (npcId == 510) or (npcId == 19668) or (npcId == 1863) then
 						tmp.class = false
 					else
+						-- 2.4.3: UnitBuff has no spell id, match Phase Shift (4511, Imp) by name
+						local phaseShift = GetSpellInfo(4511) or "Phase Shift"
 						local i = 1
-						local isPhased = false
-						local buffSpellId = select(10, UnitBuff(unitid, i))
-						while buffSpellId do
-							if (buffSpellId == 4511) then -- 4511: Phase Shift (Imp)
+						local buffName = UnitBuff(unitid, i)
+						while buffName do
+							if buffName == phaseShift then
 								tmp.class = false
 								break
 							end
 							i = i + 1
-							buffSpellId = select(10, UnitBuff(unitid, i))
+							buffName = UnitBuff(unitid, i)
 						end
 					end
 				end
@@ -2524,6 +2652,50 @@ function PallyPower:ScanClass(classID)
 	end
 end
 
+-- A strip between the auto buff button and the class buttons with the auto
+-- buff switches: combat mode and "Wait for Players". Plain (not secure) frames.
+function PallyPower:CreateAutoBuffOptions()
+	local strip = CreateFrame("Frame", "PallyPowerAutoOptions", self.Header)
+	strip:SetFrameStrata("LOW")
+	strip:Hide()
+	self.autoOptions = strip
+
+	local function MakeToggle(name, title, text, onClick)
+		local b = CreateFrame("Button", name, strip)
+		b:SetBackdrop({
+			bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			tile = true, tileSize = 8, edgeSize = 8,
+			insets = {left = 2, right = 2, top = 2, bottom = 2},
+		})
+		b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b:RegisterForClicks("LeftButtonUp")
+		b:SetScript("OnClick", onClick)
+		b:SetScript("OnEnter", function()
+			GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+			GameTooltip:SetText(title, 1, 1, 1)
+			GameTooltip:AddLine(text, nil, nil, nil, 1)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		return b
+	end
+
+	strip.enable = MakeToggle("PallyPowerAutoOptionsEnable", L["Auto buff"],
+		L["Enabled: the auto buff button casts blessings. Disabled: the button does nothing."],
+		function() PallyPower:ToggleAutoBuffActive() end)
+	strip.combat = MakeToggle("PallyPowerAutoOptionsCombat", L["Auto buff in combat"],
+		L["On: in combat the button casts on the target picked when the fight started. Off: the button does nothing in combat."],
+		function() PallyPower:ToggleAutoBuffCombat() end)
+	strip.wait = MakeToggle("PallyPowerAutoOptionsWait", L["Wait for Players"],
+		L["If this option is enabled then the Auto Buff Button and the Class Buff Button(s) will not auto buff a Greater Blessing if recipient(s) are not within the Paladins range (100yds). This range check excludes AFK, Dead and Offline players."],
+		function()
+			PallyPower.opt.autobuff.waitforpeople = not PallyPower.opt.autobuff.waitforpeople
+			PallyPower:UpdateAutoBuffCombatGlow()
+		end)
+end
+
 function PallyPower:CreateLayout()
 	--self:Debug("CreateLayout()")
 	-- 2.4.3 backport: the original hover cascade was built on the 3.0+ secure
@@ -2536,6 +2708,7 @@ function PallyPower:CreateLayout()
 	self.Header = _G["PallyPowerFrame"]
 	self.autoButton = CreateFrame("Button", "PallyPowerAuto", self.Header, "SecureActionButtonTemplate, PallyPowerAutoButtonTemplate")
 	self.autoButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	self:CreateAutoBuffOptions()
 	self.rfButton = CreateFrame("Button", "PallyPowerRF", self.Header, "PallyPowerRFButtonTemplate")
 	self.rfButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	self.auraButton = CreateFrame("Button", "PallyPowerAura", self.Header, "PallyPowerAuraButtonTemplate")
@@ -2688,13 +2861,29 @@ function PallyPower:UpdateLayout()
 	local point = "TOPLEFT"
 	local pointOpposite = "BOTTOMLEFT"
 	local layout = self.Layouts[self.opt.layout]
+	-- the auto buff options strip sits between the auto button and the first
+	-- class button; the class buttons move half a cell away to make room
+	local autoShown = isPally and self.opt.enabled and self.opt.autobuff.autobutton and ((GetNumGroupMembers() == 0 and self.opt.ShowWhenSolo) or (GetNumGroupMembers() > 0 and self.opt.ShowInParty))
+	local dirX = layout.c[1].x - layout.ab.x
+	local dirY = layout.c[1].y - layout.ab.y
+	dirX = (dirX > 0 and 1) or (dirX < 0 and -1) or 0
+	dirY = (dirY > 0 and 1) or (dirY < 0 and -1) or 0
+	if dirY ~= 0 then dirX = 0 end
+	local stripShown = autoShown and (dirX ~= 0 or dirY ~= 0) and self.autoOptions
+	-- disabled: one "Disable" toggle (half a cell); enabled: the switch plus the
+	-- combat and wait toggles under it (a whole cell)
+	local autoActive = (self.opt.autobuff.active ~= false)
+	local stripW = (autoActive or dirY ~= 0) and x or (x / 2)
+	local stripH = (autoActive or dirX ~= 0) and y or (y / 2)
+	local shiftX = stripShown and (dirX * stripW) or 0
+	local shiftY = stripShown and (dirY * stripH) or 0
 	for cbNum = 1, PALLYPOWER_MAXCLASSES do
 		local cx = layout.c[cbNum].x
 		local cy = layout.c[cbNum].y
 		local cButton = self.classButtons[cbNum]
 		self:SetButton("PallyPowerC" .. cbNum)
-		cButton.x = cx * x
-		cButton.y = cy * y
+		cButton.x = cx * x + shiftX
+		cButton.y = cy * y + shiftY
 		cButton:ClearAllPoints()
 		cButton:SetPoint(point, self.Header, "CENTER", cButton.x, cButton.y)
 		local pButtons = self.playerButtons[cbNum]
@@ -2713,6 +2902,47 @@ function PallyPower:UpdateLayout()
 	autob:ClearAllPoints()
 	autob:SetPoint(point, self.Header, "CENTER", ox, oy)
 	autob:SetAttribute("type", "spell")
+	local strip = self.autoOptions
+	if strip then
+		if stripShown then
+			strip:ClearAllPoints()
+			strip.enable:ClearAllPoints()
+			strip.combat:ClearAllPoints()
+			strip.wait:ClearAllPoints()
+			strip:SetWidth(stripW)
+			strip:SetHeight(stripH)
+			if dirY < 0 then
+				strip:SetPoint(point, self.Header, "CENTER", ox, oy - y)
+			elseif dirY > 0 then
+				strip:SetPoint(point, self.Header, "CENTER", ox, oy + stripH)
+			elseif dirX > 0 then
+				strip:SetPoint(point, self.Header, "CENTER", ox + x, oy)
+			else
+				strip:SetPoint(point, self.Header, "CENTER", ox - stripW, oy)
+			end
+			strip.enable:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
+			strip.enable:SetWidth(stripW)
+			if autoActive then
+				strip.enable:SetHeight(stripH / 2)
+				strip.combat:SetWidth(stripW * 0.62)
+				strip.combat:SetHeight(stripH / 2)
+				strip.combat:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
+				strip.wait:SetWidth(stripW * 0.38)
+				strip.wait:SetHeight(stripH / 2)
+				strip.wait:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
+				strip.combat:Show()
+				strip.wait:Show()
+			else
+				strip.enable:SetHeight(stripH)
+				strip.combat:Hide()
+				strip.wait:Hide()
+			end
+			strip:Show()
+			self:UpdateAutoBuffCombatGlow()
+		else
+			strip:Hide()
+		end
+	end
 	if isPally and self.opt.enabled and self.opt.autobuff.autobutton and ((GetNumGroupMembers() == 0 and self.opt.ShowWhenSolo) or (GetNumGroupMembers() > 0 and self.opt.ShowInParty)) then
 		autob:Show()
 	else
@@ -2951,6 +3181,24 @@ local function ClassifyUnitBuffStateForButton(unit)
 	end
 end
 
+function PallyPower:SetButtonGlow(button, lit)
+	if not button then return end
+	if lit then
+		if not button.ppGlow then
+			local glow = button:CreateTexture(nil, "OVERLAY")
+			glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+			glow:SetBlendMode("ADD")
+			glow:SetAllPoints(button)
+			button.ppGlow = glow
+		end
+		button.ppGlow:Show()
+		button:SetBackdropBorderColor(1, 0.9, 0, 1)
+	else
+		if button.ppGlow then button.ppGlow:Hide() end
+		button:SetBackdropBorderColor(1, 1, 1, 1)
+	end
+end
+
 function PallyPower:UpdateButton(button, baseName, classID)
 	local button = _G[baseName]
 	local classIcon = _G[baseName .. "ClassIcon"]
@@ -2961,8 +3209,12 @@ function PallyPower:UpdateButton(button, baseName, classID)
 	local nneed = 0
 	local nspecial = 0
 	local nhave = 0
+	local reachableNeed, allPresent = false, true
 	for _, unit in pairs(classes[classID]) do
 		local state = ClassifyUnitBuffStateForButton(unit)
+		if ((unit.subgroup or 1) <= 5) and not unit.visible then
+			allPresent = false
+		end
 		-- do not show tanks clicking off salvation on the class button
 		if not self.isWrath and unit.tank and (state == "need_big") and (self:GetSpellID(classID, unit.name) == 4) then
 			state = "have"
@@ -2979,7 +3231,16 @@ function PallyPower:UpdateButton(button, baseName, classID)
 		else
 			nhave = nhave + 1
 		end
+		if state ~= "have" and unit.inrange and not unit.dead then
+			reachableNeed = true
+		end
 	end
+	-- Lit = somebody lacks the blessing and it can be cast now. With Wait for
+	-- Players on, only when the whole class is here as well.
+	if allPresent and self:PetOwnersMissing(classID) then
+		allPresent = false
+	end
+	self:SetButtonGlow(button, reachableNeed and (allPresent or not self.opt.autobuff.waitforpeople))
 	classIcon:SetTexture(self.ClassIcons[classID])
 	classIcon:SetVertexColor(1, 1, 1)
 	local _, gspellID = self:GetSpellID(classID)
@@ -3036,26 +3297,26 @@ function PallyPower:GetBuffExpiration(classID)
 				if (buffName == gspell) or (not isWrath and isMight and buffName == PallyPower.Spells[8]) then
 					local _, _, _, _, buffDuration, buffExpire = UnitAura(unit.unitid, j, "HELPFUL")
 					if buffExpire then
-						if buffExpire == 0 then
-							buffExpire = 0
-						else
+						-- 0 = time unknown (not our cast): leave the timer empty
+						-- instead of showing an expired 0:00.
+						if buffExpire ~= 0 then
 							buffExpire = buffExpire - GetTime()
+							if not buffDuration or buffDuration <= 0 then buffDuration = 30 * 60 end
+							classExpire = min(classExpire, buffExpire)
+							classDuration = min(classDuration, buffDuration)
 						end
-						classExpire = min(classExpire, buffExpire)
-						classDuration = min(classDuration, buffDuration)
 						--self:Debug("[GetBuffExpiration] buffName: "..buffName.." | classExpire: "..classExpire.." | classDuration: "..classDuration)
 						break
 					end
 				elseif (buffName == spell) or (not isWrath and isMight and buffName == PallyPower.Spells[8]) then
 					local _, _, _, _, buffDuration, buffExpire = UnitAura(unit.unitid, j, "HELPFUL")
 					if buffExpire then
-						if buffExpire == 0 then
-							buffExpire = 0
-						else
+						if buffExpire ~= 0 then
 							buffExpire = buffExpire - GetTime()
+							if not buffDuration or buffDuration <= 0 then buffDuration = 10 * 60 end
+							specialExpire = min(specialExpire, buffExpire)
+							specialDuration = min(specialDuration, buffDuration)
 						end
-						specialExpire = min(specialExpire, buffExpire)
-						specialDuration = min(specialDuration, buffDuration)
 						--self:Debug("[GetBuffExpiration] buffName: "..buffName.." | specialExpire: "..classExpire.." | specialDuration: "..classDuration)
 						break
 					end
@@ -3076,7 +3337,7 @@ function PallyPower:GetRFExpiration()
 	local buffName, _, _, _, buffDuration, buffTimeLeft = UnitBuff("player", j)
 	while buffName do
 		if buffName == spell then
-			rfExpire = buffTimeLeft or 0
+			rfExpire = buffTimeLeft or PlayerBuffTimeLeft(buffName) or 0
 			rfDuration = buffDuration or rfDuration
 			break
 		end
@@ -3094,7 +3355,7 @@ function PallyPower:GetSealExpiration()
 	local buffName, _, _, _, buffDuration, buffTimeLeft = UnitBuff("player", j)
 	while buffName do
 		if buffName == spell then
-			sealExpire = buffTimeLeft or 0
+			sealExpire = buffTimeLeft or PlayerBuffTimeLeft(buffName) or 0
 			sealDuration = buffDuration or sealDuration
 			break
 		end
@@ -3170,9 +3431,11 @@ function PallyPower:UpdatePButton(button, baseName, classID, playerID, mousebutt
 	if unit then
 		local spellID, gspellID = self:GetSpellID(classID, unit.name)
 		tankIcon[unit.tank and "Show" or "Hide"](tankIcon)
-		buffIcon:SetTexture(self.BlessingIcons[spellID])
+		-- a player button stands for the 10 minute blessing: its own icon
+		buffIcon:SetTexture(self.NormalBlessingIcons[spellID] or self.BlessingIcons[spellID])
 		buffIcon:SetVertexColor(1, 1, 1)
-		time:SetText(self:FormatTime(unit.hasbuff))
+		-- hasbuff 0 = buff present, time unknown: no timer text
+		time:SetText(self:FormatTime((unit.hasbuff and unit.hasbuff > 0) and unit.hasbuff or nil))
 		
 		-- The following logic keeps Blessing of Salvation from being assigned to Warrior, Druid and Paladin tanks while in a RAID
 		-- and SalvInCombat isn't enabled. Allows Normal Blessing of Salvation on everyone else and all other blessings.
@@ -3345,11 +3608,16 @@ function PallyPower:ButtonsUpdate()
 	if self.opt.auras then
 		self:UpdateAuraButton(PallyPower_AuraAssignments[self.player])
 	end
-	if minClassExpire ~= 9999 or minSpecialExpire ~= 9999 or expire1 ~= 9999 or expire2 ~= 9999 then
-		if isPally and not self.buttonUpdate then
+	-- The once-a-second refresh used to run only while some buff timer was
+	-- counting. With none (nobody has our blessing yet, or the times are unknown)
+	-- it stopped, and nothing noticed people coming into range or getting other
+	-- buffs: the buttons froze until the next roster event. Keep it running
+	-- whenever the bar is on.
+	if isPally and self.opt.enabled then
+		if not self.buttonUpdate then
 			self.buttonUpdate = self:ScheduleRepeatingTimer(self.ButtonsUpdate, 1, self)
 		end
-	else
+	elseif self.buttonUpdate then
 		self:CancelTimer(self.buttonUpdate)
 		self.buttonUpdate = nil
 	end
@@ -3458,11 +3726,8 @@ function PallyPower:GetUnitAndSpellSmart(classid, mousebutton)
 					end
 				end
 
-				if (not PallyPower.petsShareBaseClass) and unit.unitid:find("pet") then
-					-- in builds where pets do not share greater blessings, we don't autobuff them with such
-					buffExpire = 9999
-					penalty = 9999
-				end
+				-- Moonwell: pets are a class of their own for greater blessings, a
+				-- cast on one pet covers every pet of the raid. No exclusion here.
 				-- Refresh any greater blessing under a 10 min duration
 				if ((not buffExpire or (buffExpire < classMinExpire) and buffExpire < PALLYPOWER_GREATERBLESSINGDURATION) and classMinExpire > 0) then
 					if (penalty < classMinUnitPenalty) then
@@ -3473,12 +3738,16 @@ function PallyPower:GetUnitAndSpellSmart(classid, mousebutton)
 					classMaxSpell = gSpell
 					classMinExpire = (buffExpire or 0)
 				end
-			elseif (UnitIsVisible(unit.unitid) == false and not UnitIsAFK(unit.unitid) and UnitIsConnected(unit.unitid)) and (IsInRaid() == false or #classes[classid] > 3) then
+			-- 2.4.3: UnitIsVisible returns 1 or nil, never false, so the old
+			-- "== false" test never fired and Wait for Players waited for nobody.
+			-- Wait for Players = the whole class is here. Anyone out of sight (far,
+			-- in another zone, offline) holds the class back; raid groups 6-8 do not count.
+			elseif (not UnitIsVisible(unit.unitid)) and ((unit.subgroup or 1) <= 5) then
 				classNeedsBuff = false
 			end
 		end
 		-- Refresh any greater blessing under a 10 min duration
-		if (classMinUnit and classMinUnit.name and (classNeedsBuff or not self.opt.autobuff.waitforpeople) and classMinExpire + classMinUnitPenalty < minExpire and minExpire > 0) then
+		if (classMinUnit and classMinUnit.name and ((classNeedsBuff and not self:PetOwnersMissing(classid)) or not self.opt.autobuff.waitforpeople) and classMinExpire + classMinUnitPenalty < minExpire and minExpire > 0) then
 			self.AutoBuffedList[classMinUnit.name] = now
 			self.PreviousAutoBuffedUnit = classMinUnit
 			return classMinUnit.unitid, classMinSpell, classMaxSpell
@@ -3617,10 +3886,10 @@ function PallyPower:ButtonPreClick(button, mousebutton)
 	local classid = button:GetAttribute("classID")
 	local spell, gspell, unitName, unitid
 	if classid and classid > 0 then
-		if IsInRaid() and (mousebutton == "LeftButton") and ((self.isWrath and classid ~= 11) or (not self.isWrath and classid ~= 10)) then
+		if IsInRaid() and (mousebutton == "LeftButton") and not (self.isWrath and classid == 11) then
 			unitid, spell, gspell = self:GetUnitAndSpellSmart(classid, mousebutton)
 			if unitid and classid then
-				unitName = GetUnitName(unitid, true)
+				unitName = unitid:find("pet") and PallyPower.PetMacroName(unitid) or GetUnitName(unitid, true)
 			end
 			spell = false
 		elseif not IsInRaid() or ((IsInRaid() and mousebutton == "RightButton")) then
@@ -3681,6 +3950,16 @@ function PallyPower:ButtonPreClick(button, mousebutton)
 				--self:Debug("Single Unit Macro Executed: "..spellMacro)
 			end
 		end
+		-- Left click when every greater blessing of the class is given: cast the
+		-- normal blessing that is still missing. Right click gives the normal
+		-- ones at any time, as before.
+		if mousebutton == "LeftButton" and not button:GetAttribute("macrotext1") and not self:ClassGreaterPending(classid) then
+			local nUnit, nSpell = self:GetUnitAndSpellSmart(classid, "RightButton")
+			if nUnit and nSpell and nSpell ~= "" then
+				local nName = nUnit:find("pet") and PallyPower.PetMacroName(nUnit) or GetUnitName(nUnit, true)
+				button:SetAttribute("macrotext1", "/cast [target=" .. nName .. ",help,nodead] " .. nSpell)
+			end
+		end
 	end
 end
 
@@ -3698,14 +3977,14 @@ function PallyPower:ButtonPostClick(button, mousebutton)
 		local gSpell = false
 		local numPlayers = 0
 		local classid = button:GetAttribute("classID")
-		if (mousebutton == "LeftButton") and (classid ~= 10) then
+		if (mousebutton == "LeftButton") then
 			for i = 1, PALLYPOWER_MAXPERCLASS do
 				if numPlayers < 9 and classid and classes[classid] and classes[classid][i] then
 					local unit = classes[classid][i]
 					local spellID, gspellID = self:GetSpellID(classid, unit.name)
 					local _, gspell = self:CanBuffBlessing(spellID, gspellID, unit.unitid)
 					if gspell and (IsSpellInRange(gspell, unit.unitid) == 1) and (not UnitIsDeadOrGhost(unit.unitid)) and (not UnitIsAFK(unit.unitid)) and UnitIsConnected(unit.unitid) then
-						local unitName = GetUnitName(classes[classid][i].unitid, true)
+						local unitName = unit.unitid:find("pet") and PallyPower.PetMacroName(unit.unitid) or GetUnitName(unit.unitid, true)
 						table.insert(targetNames, unitName)
 						numPlayers = numPlayers + 1
 						gSpell = gspell
@@ -3787,8 +4066,181 @@ function PallyPower:DragStop()
 	_G["PallyPowerFrame"]:StopMovingOrSizing()
 end
 
+-- Auto buff in combat. On 2.4.3 a button cannot pick a target while in combat,
+-- so the mode works on a preset: the target and the blessing are chosen at the
+-- moment the fight starts and every click in combat casts exactly that.
+-- Mode off: the button casts nothing in combat. Shift-click the button to switch.
+-- master switch of the auto buff button; the strip shows the other two toggles
+-- only while it is on
+function PallyPower:ToggleAutoBuffActive()
+	if InCombatLockdown() then return end
+	self.opt.autobuff.active = (self.opt.autobuff.active == false)
+	if self.opt.autobuff.active then
+		self:Print(L["Auto buff is enabled."])
+	else
+		self:Print(L["Auto buff is disabled."])
+		self:ClearAutoBuffPreset()
+	end
+	self:UpdateLayout()
+	self:UpdateAutoBuffCombatGlow()
+end
+
+function PallyPower:ToggleAutoBuffCombat()
+	-- the preset cannot be set or cleared during a fight
+	if InCombatLockdown() then return end
+	self.opt.autobuff.combat = not self.opt.autobuff.combat
+	if self.opt.autobuff.combat then
+		self:Print(L["Auto buff in combat is on: the button casts on the target picked before the fight."])
+	else
+		self:Print(L["Auto buff in combat is off."])
+	end
+	self:UpdateAutoBuffCombatGlow()
+end
+
+-- the button is lit orange while the combat mode is on
+function PallyPower:UpdateAutoBuffCombatGlow()
+	local button, icon = _G["PallyPowerAuto"], _G["PallyPowerAutoIcon"]
+	if not button then return end
+	local active = (self.opt.autobuff.active ~= false)
+	if not active then
+		button:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+		if icon then icon:SetVertexColor(0.4, 0.4, 0.4) end
+	elseif self.opt.autobuff.combat then
+		button:SetBackdropBorderColor(1, 0.55, 0, 1)
+		if icon then icon:SetVertexColor(1, 0.6, 0.1) end
+	else
+		button:SetBackdropBorderColor(1, 1, 1, 1)
+		if icon then icon:SetVertexColor(1, 1, 1) end
+	end
+	local strip = self.autoOptions
+	if strip then
+		if active then
+			strip.enable:SetBackdropColor(0, 0.6, 0, 0.9)
+			strip.enable.label:SetText(L["Enable"])
+			strip.enable.label:SetTextColor(1, 1, 1)
+		else
+			strip.enable:SetBackdropColor(0.6, 0, 0, 0.9)
+			strip.enable.label:SetText(L["Disable"])
+			strip.enable.label:SetTextColor(1, 1, 1)
+		end
+		if self.opt.autobuff.combat then
+			strip.combat:SetBackdropColor(1, 0.55, 0, 0.9)
+			strip.combat.label:SetText(L["Combat"])
+			strip.combat.label:SetTextColor(1, 1, 1)
+		else
+			strip.combat:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
+			strip.combat.label:SetText(L["No combat"])
+			strip.combat.label:SetTextColor(0.7, 0.7, 0.7)
+		end
+		strip.wait.label:SetText(L["Wait"])
+		if self.opt.autobuff.waitforpeople then
+			strip.wait:SetBackdropColor(0, 0.6, 0, 0.9)
+			strip.wait.label:SetTextColor(1, 1, 1)
+		else
+			strip.wait:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
+			strip.wait.label:SetTextColor(0.7, 0.7, 0.7)
+		end
+	end
+end
+
+function PallyPower:ClearAutoBuffPreset()
+	local button = self.autoButton
+	if not button or InCombatLockdown() then return end
+	button:SetAttribute("unit", nil)
+	button:SetAttribute("spell", nil)
+end
+
+-- fires just before the combat lockdown: the last moment the preset can be set
+function PallyPower:PLAYER_REGEN_DISABLED()
+	local button = self.autoButton
+	if not button or InCombatLockdown() then return end
+	button:SetAttribute("unit", nil)
+	button:SetAttribute("spell", nil)
+	if not (isPally and self.opt.autobuff.combat and self.opt.autobuff.active ~= false) then return end
+
+	-- whoever needs a blessing right now: greater first, then normal
+	self:AutoBuff(button, "Hotkey2")
+	if not button:GetAttribute("spell") then
+		self:AutoBuff(button, "Hotkey1")
+	end
+	if button:GetAttribute("spell") then return end
+
+	-- nobody needs one: take the greater blessing that runs out first
+	local bestUnit, bestSpell, bestLeft
+	for i = 1, PALLYPOWER_MAXCLASSES do
+		for j = 1, PALLYPOWER_MAXPERCLASS do
+			local unit = classes[i] and classes[i][j]
+			if unit and unit.unitid and not unit.specialbuff then
+				local _, gspellID = self:GetSpellID(i, unit.name)
+				local gspell = self.GSpells[gspellID]
+				local salvOnTank = (gspellID == 4) and unit.tank
+				if gspell and gspell ~= "" and not salvOnTank and IsSpellInRange(gspell, unit.unitid) == 1 and not UnitIsDeadOrGhost(unit.unitid) then
+					local left = (type(unit.hasbuff) == "number") and unit.hasbuff or 0
+					if not bestLeft or left < bestLeft then
+						bestUnit, bestSpell, bestLeft = unit, gspell, left
+					end
+				end
+			end
+		end
+	end
+	if bestUnit then
+		button:SetAttribute("unit", bestUnit.unitid)
+		button:SetAttribute("spell", bestSpell)
+	end
+end
+
+-- "raidpet5" -> "Owner-pet", the name a /cast [target=...] macro understands
+local function PetMacroName(unitid)
+	local owner = (unitid == "pet") and "player" or (gsub(unitid, "pet", ""))
+	return (GetUnitName(owner, true) or "") .. "-pet"
+end
+PallyPower.PetMacroName = PetMacroName
+
+-- For the pet class only: true when a hunter or a warlock of raid groups 1-5 is
+-- out of sight. No owner here means no pet here, so the pets are not all in.
+function PallyPower:PetOwnersMissing(classID)
+	if classID ~= self.ClassToID["PET"] then return false end
+	for _, token in ipairs({"HUNTER", "WARLOCK"}) do
+		local class = classes[self.ClassToID[token]]
+		if class then
+			for _, unit in pairs(class) do
+				if unit.unitid and ((unit.subgroup or 1) <= 5) and not UnitIsVisible(unit.unitid) then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- True while a member of the class still lacks the greater blessing assigned to
+-- the class. Members out of sight count only with Wait for Players on: then the
+-- class is being waited for, otherwise they cannot be buffed anyway.
+function PallyPower:ClassGreaterPending(classID)
+	local class = classID and classes[classID]
+	if not class then return false end
+	for _, unit in pairs(class) do
+		if unit.unitid and (not unit.specialbuff) and (not unit.hasbuff) and (not unit.dead)
+			and (unit.visible or self.opt.autobuff.waitforpeople) then
+			local _, gspellID = self:GetSpellID(classID, unit.name)
+			if gspellID and gspellID > 0 and not (gspellID == 4 and unit.tank) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function PallyPower:AutoBuff(button, mousebutton)
 	if InCombatLockdown() then return end
+	if self.opt.autobuff.active == false then return end
+	-- 2.4.3: an XML click handler may get the mouse button only as the global arg1
+	mousebutton = mousebutton or arg1
+	-- Shift-click switches the combat mode and casts nothing
+	if IsShiftKeyDown() and (mousebutton == "LeftButton" or mousebutton == "RightButton") then
+		self:ToggleAutoBuffCombat()
+		return
+	end
 
 	local now = time()
 	local greater = (mousebutton == "LeftButton" or mousebutton == "Hotkey2")
@@ -3840,10 +4292,6 @@ function PallyPower:AutoBuff(button, mousebutton)
 							end
 						end
 						
-						if (not PallyPower.petsShareBaseClass) and unit.unitid:find("pet") then
-							buffExpire = 9999
-							penalty = 9999
-						end
 
 						-- Refresh any greater blessing under a 10 min duration
 						if ((not buffExpire or buffExpire < classMinExpire and buffExpire < PALLYPOWER_GREATERBLESSINGDURATION) and classMinExpire > 0) then
@@ -3855,12 +4303,16 @@ function PallyPower:AutoBuff(button, mousebutton)
 							classMaxSpell = gSpell
 							classMinExpire = (buffExpire or 0)
 						end
-					elseif (UnitIsVisible(unit.unitid) == false and not UnitIsAFK(unit.unitid) and UnitIsConnected(unit.unitid)) and (IsInRaid() == false or #classes[i] > 3) then
+					-- 2.4.3: UnitIsVisible returns 1 or nil, never false, so the old
+					-- "== false" test never fired and Wait for Players waited for nobody.
+					-- Wait for Players = the whole class is here. Anyone out of sight (far,
+			-- in another zone, offline) holds the class back; raid groups 6-8 do not count.
+					elseif (not UnitIsVisible(unit.unitid)) and ((unit.subgroup or 1) <= 5) then
 						classNeedsBuff = false
 					end
 				end
 			end
-			if ((classNeedsBuff or not self.opt.autobuff.waitforpeople) and classMinExpire + classMinUnitPenalty < minExpire and minExpire > 0) then
+			if (((classNeedsBuff and not self:PetOwnersMissing(i)) or not self.opt.autobuff.waitforpeople) and classMinExpire + classMinUnitPenalty < minExpire and minExpire > 0) then
 				minExpire = classMinExpire + classMinUnitPenalty
 				minUnit = classMinUnit
 				maxSpell = classMaxSpell
@@ -3881,6 +4333,12 @@ function PallyPower:AutoBuff(button, mousebutton)
 					self:ButtonsUpdate()
 				end
 			)
+		elseif not self.autoSkipPending then
+			-- Left click with nothing greater to cast: give the normal blessings,
+			-- skipping the classes that still wait for their greater one.
+			self.autoSkipPending = true
+			self:AutoBuff(button, "Hotkey1")
+			self.autoSkipPending = nil
 		end
 	else
 		-- Normal Blessings
@@ -3890,7 +4348,8 @@ function PallyPower:AutoBuff(button, mousebutton)
 			local spell = self.Spells[spellID]
 			local spell2 = self.GSpells[spellID]
 			local gspell = self.GSpells[gspellID]
-			if (IsSpellInRange(spell, unit.unitid) == 1) and not UnitIsDeadOrGhost(unit.unitid) then
+			if (IsSpellInRange(spell, unit.unitid) == 1) and not UnitIsDeadOrGhost(unit.unitid)
+				and not (self.autoSkipPending and self:ClassGreaterPending(self:GetClassID(unit.class))) then
 				local penalty = 0
 				local buffExpire, buffDuration, buffName = self:IsBuffActive(spell, spell2, unit.unitid)
 				local nSpell, gSpell = self:CanBuffBlessing(spellID, gspellID, unit.unitid)
@@ -3995,6 +4454,7 @@ function PallyPower:ApplySkin()
 	PallyPowerAura:SetBackdrop(tmp)
 	PallyPowerRF:SetBackdrop(tmp)
 	PallyPowerAuto:SetBackdrop(tmp)
+	self:UpdateAutoBuffCombatGlow()
 	for cbNum = 1, PALLYPOWER_MAXCLASSES do
 		local cButton = self.classButtons[cbNum]
 		if BackdropTemplateMixin then
