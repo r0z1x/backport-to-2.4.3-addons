@@ -296,6 +296,7 @@ local function InspectQueue()
 	if RaidInCombat() then	--Temp fix for 'Unknown unit' or 'Out of Range' errors
 		return
 	end
+	module:InspectSelf()
 	local n = GetNumGroupMembers() or 0
 	local timeAdded = GetTime()
 	for j=1,n do
@@ -683,6 +684,39 @@ do
 		end
 	end
 	module.InspectItems = InspectItems
+end
+
+-- 2.4.3: the client does not inspect its own character, so the player's own row had no data.
+-- His items are read straight from his own slots.
+function module:InspectSelf()
+	local name = UnitName("player")
+	if not name or InCombatLockdown() then
+		return
+	end
+	local data = module.db.inspectDB[name]
+	local now = GetTime()
+	if data and module.db.selfInspectAt and now - module.db.selfInspectAt < 5 then
+		return	-- the page redraws on every scroll step
+	end
+	module.db.selfInspectAt = now
+	if not data then
+		data = {}
+		module.db.inspectDB[name] = data
+	end
+	local _,class = UnitClass("player")
+	data.class = class
+	data.level = UnitLevel("player")
+	data.time = time()
+	data.lastUpdateTime = time()
+	data.GUID = UnitGUID("player")
+	module.db.inspectQuery[name] = nil
+
+	-- InspectItems works only inside a live inspect: give it one for the call
+	local id,cleared = module.db.inspectID,module.db.inspectCleared
+	module.db.inspectID = id or 0
+	module.db.inspectCleared = nil
+	pcall(InspectItems,name,"player",module.db.inspectID,true)
+	module.db.inspectID,module.db.inspectCleared = id,cleared
 end
 
 hooksecurefunc("NotifyInspect", function() module.db.inspectID = GetTime() module.db.inspectCleared = nil end)

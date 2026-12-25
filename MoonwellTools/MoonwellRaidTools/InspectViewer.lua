@@ -1303,7 +1303,63 @@ function module.options:Load()
 		end
 	end
 
+	-- 2.4.3: the spec is a talent tree. The server tells it for the whole group (MRT243.serverSpec), the
+	-- player's own comes from his talents, the rest from an inspect. The row gets the icon of the tree and,
+	-- under the gear score, the points "a/b/c".
+	local TREE_ICONS = {
+		WARRIOR = {"Ability_Rogue_Eviscerate","Ability_Warrior_InnerRage","INV_Shield_06"},
+		PALADIN = {"Spell_Holy_HolyBolt","Spell_Holy_DevotionAura","Spell_Holy_AuraOfLight"},
+		HUNTER = {"Ability_Hunter_BeastTaming","Ability_Marksmanship","Ability_Hunter_SwiftStrike"},
+		ROGUE = {"Ability_Rogue_Eviscerate","Ability_BackStab","Ability_Stealth"},
+		PRIEST = {"Spell_Holy_WordFortitude","Spell_Holy_HolyBolt","Spell_Shadow_ShadowWordPain"},
+		SHAMAN = {"Spell_Nature_Lightning","Spell_Nature_LightningShield","Spell_Nature_MagicImmunity"},
+		MAGE = {"Spell_Holy_MagicalSentry","Spell_Fire_FireBolt02","Spell_Frost_FrostBolt02"},
+		WARLOCK = {"Spell_Shadow_DeathCoil","Spell_Shadow_Metamorphosis","Spell_Shadow_RainOfFire"},
+		DRUID = {"Spell_Nature_StarFall","Ability_Racial_BearForm","Spell_Nature_HealingTouch"},
+	}
+	local function Row243(line,name,class)
+		local short = ExRT.F.delUnitNameServer(name)
+		if not class and UnitName(short) then
+			class = select(2,UnitClass(short))
+		end
+		local tree,points
+		local spec = MRT243.serverSpec[short]
+		if spec then
+			tree,points = spec[1],spec[2]
+		elseif short == UnitName("player") then
+			local p,best = {},0
+			for tab=1,GetNumTalentTabs() or 0 do
+				local _,_,n = GetTalentTabInfo(tab)
+				p[tab] = n or 0
+				if p[tab] > best then
+					tree,best = tab,p[tab]
+				end
+			end
+			points = #p == 3 and table.concat(p,"/") or nil
+		elseif MRT243.TreeOfTalents then
+			tree = MRT243.TreeOfTalents(parentModule,name)
+		end
+		local icon = class and TREE_ICONS[class] and tree and TREE_ICONS[class][tree]
+		if icon then
+			line.spec.texture:SetTexture("Interface\\Icons\\"..icon)
+			line.spec.id = nil
+			line.spec:Show()
+		end
+		if class and not line.class.hasClass then
+			local coords = CLASS_ICON_TCOORDS[class]
+			if coords then
+				line.class.texture:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+				line.class.texture:SetTexCoord(unpack(coords))
+			end
+		end
+		local score = MRT243.gearScore[short]
+		if score or points then
+			line.ilvl:SetText((score and ("|cffffd100"..score.."|r") or "")..(points and ((score and "\n" or "").."|cffaaaaaa"..points.."|r") or ""))
+		end
+	end
+
 	function module.options.ReloadPage()
+		parentModule:InspectSelf()
 		local nowDB = {}
 		for name,data in pairs(module.db.inspectDB) do
 			table.insert(nowDB,{name,data,class = data.classID or 100})
@@ -1426,6 +1482,7 @@ function module.options:Load()
 
 					if module.db.page == 1 then
 						line.ilvl:SetText(ilvl_def)
+						Row243(line,name,data.class)
 
 						if isLemix and data.lemix_vers then
 							line.ilvl:SetText(ilvl_def.."\nIP "..(data.lemix_vers or 0))
@@ -1460,7 +1517,7 @@ function module.options:Load()
 										end
 									end
 									itemLevel = items_ilvl[slotID] or itemLevel
-									icon.text:SetText("|c"..(itemColor or "ffffffff")..(itemLevel or ""))
+									icon.text:SetText("")	-- 2.4.3: no item level on the icons, the row shows the gear score
 
 									local isSlotForEnchant = 
 										(slotID == 2 and IS_LOW) or 	--INVSLOT_NECK
@@ -1917,10 +1974,8 @@ function module.options:Load()
 					line.spec.texture:SetTexture("Interface\\Icons\\INV_MISC_QUESTIONMARK")
 					line.spec.id = nil
 					line.spec:Show()
-					do
-						local serverScore = MRT243.gearScore[ExRT.F.delUnitNameServer(name)]
-						line.ilvl:SetText(serverScore and ("|cffffd100"..serverScore.."|r") or "")
-					end
+					line.ilvl:SetText("")
+					Row243(line,name)
 
 					line.relic1:SetText("")
 					line.relic2:SetText("")
@@ -2056,6 +2111,7 @@ function module.options:Load()
 							ilvl_def = "|cffffd100"..serverScore.."|r"
 						end
 						line.ilvl:SetText(ilvl_def)
+						Row243(line,name,data.class)
 
 						local tree = parentModule.db.inspectTrees[spec]
 						if tree then

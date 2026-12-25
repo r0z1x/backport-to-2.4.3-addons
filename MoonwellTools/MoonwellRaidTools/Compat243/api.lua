@@ -186,6 +186,7 @@ end
 function MRT243.ForgetOwnTalents() treeOfPlayer = nil end
 MRT243.roles = {}	-- [name] = the role given by hand on the Raid Groups page
 MRT243.gearScore = {}	-- [name] = the gear score the server counts (the "G/" lines of the same answer)
+MRT243.serverSpec = {}	-- [name] = { tree 1-3 or 0, "a/b/c" } the talents as the server has them (the same lines)
 MRT243.serverRoles = {}	-- [name] = the role the server reads from the talents
 function E.UnitGroupRolesAssigned(unit)
 	if not unit then

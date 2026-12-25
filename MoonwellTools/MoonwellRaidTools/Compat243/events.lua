@@ -817,11 +817,21 @@ local function serverRoles(text)
 		end
 	elseif strfind(text, "^G/") then
 		-- the gear score of the members, as the server counts it (.gs)
-		for name, score in string.gmatch(text, "([^/,=]+)=(%d+)") do
+		-- name=score:tree:a.b.c (the talents may be absent: an older server build)
+		for name, score, rest in string.gmatch(text, "([^/,=]+)=(%d+)([^,]*)") do
 			score = tonumber(score)
 			if MRT243.gearScore[name] ~= score then
 				MRT243.gearScore[name] = score
 				scoreChange = true
+			end
+			local tree, a, b, c = strmatch(rest, "^:(%d+):(%d+)%.(%d+)%.(%d+)")
+			if tree then
+				local points = a .. "/" .. b .. "/" .. c
+				local spec = MRT243.serverSpec[name]
+				if not spec or spec[1] ~= tonumber(tree) or spec[2] ~= points then
+					MRT243.serverSpec[name] = { tonumber(tree), points }
+					scoreChange = true
+				end
 			end
 		end
 	elseif strfind(text, "^R/") then
