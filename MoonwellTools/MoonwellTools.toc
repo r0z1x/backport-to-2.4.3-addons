@@ -16,6 +16,7 @@
 #############################################
 Compatibility\errorHandler.lua
 Compatibility\api\luaAPI.lua
+Compatibility\api\timer.lua
 Compatibility\libs\libs.xml
 Compatibility\api\widgetAPI.lua
 Compatibility\api\wowAPI.lua

@@ -170,6 +170,13 @@ function Smart:OnEnable()
 		return
 	end
 
+	-- InspectEngine runs on C_Timer tickers. Without them OnEnable used to die
+	-- half way and left a bare PallyPower with no word about it.
+	if not (C_Timer and C_Timer.NewTicker) then
+		self:Print("SmartAssign is off: C_Timer.NewTicker is missing. Update MoonwellTools and !Compatibility, then restart the game.")
+		return
+	end
+
 	installPPCompat()
 
 	-- 2.4.3: GROUP_ROSTER_UPDATE/INSPECT_READY/ACTIVE_TALENT_GROUP_CHANGED are

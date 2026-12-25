@@ -687,46 +687,7 @@ if not _G.UnitClassBase then
 end
 
 -- ---------------------------------------------------------------------------
--- C_Timer.After(delay, callback)  (added in 6.0)
--- OnUpdate driven scheduler.
--- ---------------------------------------------------------------------------
-if not _G.C_Timer then
-	local C_Timer = {}
-	_G.C_Timer = C_Timer
-
-	local scheduler = CreateFrame("Frame")
-	local timers = {}      -- list of {at = <GetTime()+delay>, cb = <fn>}
-
-	scheduler:Hide()
-	scheduler:SetScript("OnUpdate", function()
-		local now = GetTime()
-		local i = 1
-		while i <= #timers do
-			local t = timers[i]
-			if now >= t.at then
-				table.remove(timers, i)
-				local ok, err = pcall(t.cb)
-				if not ok and _G.geterrorhandler then _G.geterrorhandler()(err) end
-			else
-				i = i + 1
-			end
-		end
-		if #timers == 0 then scheduler:Hide() end
-	end)
-
-	function C_Timer.After(delay, callback)
-		if type(callback) ~= "function" then return end
-		timers[#timers + 1] = { at = GetTime() + (tonumber(delay) or 0), cb = callback }
-		scheduler:Show()
-	end
-
-	-- Minimal NewTimer/NewTicker for completeness (not used by the core, but
-	-- harmless to provide).
-	function C_Timer.NewTimer(delay, callback)
-		C_Timer.After(delay, callback)
-		return { Cancel = function() end }
-	end
-end
+-- C_Timer comes from Compatibility\api\timer.lua, loaded before this file.
 
 -- ---------------------------------------------------------------------------
 -- C_Map.GetAreaInfo(areaID) -> localized area name  (added in 8.0)
