@@ -1807,8 +1807,65 @@ local function IsPortMessage(msg, distribution)
 		strfind(msg, "^AASSIGN") or strfind(msg, "^PPLEADER") or strfind(msg, "| SYMCOUNT")
 end
 
+-- A build of this version sends every message twice: on commPrefix and, in the
+-- old format, on "PLPWR". The second copy must be dropped. It used to be dropped
+-- for anybody ever heard on commPrefix, which also silenced a player who went
+-- back to the old addon on the same character (or was answering an old REQ).
+-- Now only the exact copies that a commPrefix message announces are dropped.
+local expectedCopies = {} -- sender -> list of {text, time}
+local COPY_TTL, COPY_MAX = 120, 60
+
+local function ExpectLegacyCopies(sender, msg)
+	local list = expectedCopies[sender]
+	if not list then
+		list = {}
+		expectedCopies[sender] = list
+	end
+	local now = GetTime()
+	while list[1] and (now - list[1][2] > COPY_TTL or #list > COPY_MAX) do
+		tremove(list, 1)
+	end
+	for _, text in ipairs(ToLegacy(msg)) do
+		tinsert(list, {text, now})
+	end
+end
+
+local function IsExpectedCopy(sender, msg)
+	local list = expectedCopies[sender]
+	if not list then
+		return false
+	end
+	local now = GetTime()
+	for i = 1, #list do
+		if list[i][1] == msg and now - list[i][2] <= COPY_TTL then
+			tremove(list, i)
+			return true
+		end
+	end
+	return false
+end
+
+local legacyParse = false -- true while ParseMessage runs on an old-format message
+
 function PallyPower:ParseLegacyMessage(sender, msg, distribution)
-	if sender == self.player or newPeers[sender] then
+	if sender == self.player or IsExpectedCopy(sender, msg) then
+		return
+	end
+	if newPeers[sender] then
+		-- not a copy: the player runs the old addon now, or answers an old REQ in
+		-- the old format only. Either way the blessing ids are the old ones.
+		if msg == "REQ" then
+			legacyOnly = true
+			self:SendSelf()
+			legacyOnly = false
+			return
+		end
+		msg = FromLegacy(msg)
+		if msg then
+			legacyParse = true
+			self:ParseMessage(sender, msg)
+			legacyParse = false
+		end
 		return
 	end
 	if msg == "REQ" then
@@ -1839,6 +1896,7 @@ end
 function PallyPower:ForgetPeers()
 	twipe(newPeers)
 	twipe(portPeers)
+	twipe(expectedCopies)
 	twipe(lastSelf)
 end
 
@@ -1918,6 +1976,9 @@ function PallyPower:CHAT_MSG_ADDON(event, prefix, message, distribution, source)
 	end
 	if prefix == self.commPrefix then
 		newPeers[sender] = true
+		if distribution ~= "WHISPER" then
+			ExpectLegacyCopies(sender, message)
+		end
 		self:ParseMessage(sender, message)
 	else
 		self:ParseLegacyMessage(sender, message, distribution)
@@ -2184,8 +2245,10 @@ function PallyPower:ParseMessage(sender, msg)
 	if strfind(msg, "^SELF") then
 		PallyPower_NormalAssignments[sender] = {}
 		PallyPower_Assignments[sender] = {}
-		-- the old addon never sends auras or cooldowns, keep the tables present
-		AllPallys[sender] = {AuraInfo = {}, CooldownInfo = {}}
+		-- the old addon never sends auras or cooldowns, keep the tables present;
+		-- an old-format SELF from a known peer must not drop what it sent before
+		local known = legacyParse and AllPallys[sender]
+		AllPallys[sender] = {AuraInfo = known and known.AuraInfo or {}, CooldownInfo = known and known.CooldownInfo or {}}
 		self:SyncAdd(sender)
 		local _, _, numbers, assign = strfind(msg, "SELF ([0-9a-fn]*)@([0-9n]*)")
 		for i = 1, 6 do
