@@ -1082,6 +1082,7 @@ end
 -- promotion leaves it). One of those blessings becomes the greater - the
 -- tank's first, else the most common - and its 10-min casts are dropped.
 -------------------------------------------------------------------------------
+local TIE_ORDER = {[6] = 1, [3] = 2, [2] = 3, [1] = 4, [5] = 5, [4] = 6}
 local function fixWastedGreaters(overrides, pallys, members, locked)
 	local fixed = 0
 	for classID = 1, PALLYPOWER_MAXCLASSES do
@@ -1116,7 +1117,10 @@ local function fixWastedGreaters(overrides, pallys, members, locked)
 						for b, c in pairs(counts) do
 							-- a class with a tank never gets Salvation as its 30-min blessing:
 							-- it stays a 10-min cast on those who want it
-							if not taken[b] and not (hasTank and b == 4) and (c > bestCount or (c == bestCount and best and b < best)) then
+							-- on equal counts the 30-min slot goes by TIE_ORDER: Sanctuary first,
+							-- Salvation last (a protection paladin without the main tank mark is
+							-- no "tank" here, and he must not get Salvation for 30 minutes)
+							if not taken[b] and not (hasTank and b == 4) and (c > bestCount or (c == bestCount and best and TIE_ORDER[b] < TIE_ORDER[best])) then
 								best, bestCount = b, c
 							end
 						end
