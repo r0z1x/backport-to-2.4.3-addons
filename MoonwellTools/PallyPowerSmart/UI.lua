@@ -351,6 +351,8 @@ local function buildMenu()
 		 func = function() UI:RunNoSalvHeals() end},
 		{text = "Hunters: Salvation assign (Salvation, Kings, Might)", notCheckable = 1,
 		 func = function() UI:RunHunterSalv() end},
+		{text = "Melee: Kings assign (1-2 paladins: Kings instead of Might)", notCheckable = 1,
+		 func = function() UI:RunMeleeKings() end},
 		{text = "Rescan specs", notCheckable = 1, func = function() UI:Rescan() end},
 		{text = "Announce blessings to chat", notCheckable = 1, func = function() NS.Report:Announce() end},
 		{text = "Spec report (chat)", notCheckable = 1, func = function() UI:PrintReport() end},
@@ -569,6 +571,42 @@ function UI:CreateHunterSalvButton()
 	PallyPower.extraBottomHeight = 22
 end
 
+-- Smart-Assign in "Melee: Kings" mode (see Rules.meleeKingsMode). Ctrl adds the
+-- No Salvation Heals rule, Shift adds Hunters: Salvation.
+function UI:RunMeleeKings()
+	if InCombatLockdown() then return end
+	if not NS.opts.enabled then
+		NS.Print("Smart mode is off; enable it to use Melee: Kings assign.")
+		return
+	end
+	NS.Assigner:Run(false, IsControlKeyDown(), IsShiftKeyDown(), true)
+end
+
+-- Sits above the Hunters: Salvation button; the frame grows by one more row.
+function UI:CreateMeleeKingsButton()
+	local below = _G["PallyPowerSmartHunterSalvBtn"]
+	if not below or _G["PallyPowerSmartMeleeKingsBtn"] then return end
+	local btn = CreateFrame("Button", "PallyPowerSmartMeleeKingsBtn", PallyPowerBlessingsFrame, "GameMenuButtonTemplate")
+	btn:SetWidth(140)
+	btn:SetHeight(20)
+	btn:SetText("Melee: Kings")
+	btn:SetNormalFontObject("GameFontNormalSmall")
+	btn:SetHighlightFontObject("GameFontHighlightSmall")
+	btn:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 2)
+	btn:SetScript("OnClick", function() UI:RunMeleeKings() end)
+	btn:SetScript("OnEnter", function(self)
+		if PallyPower.opt and not PallyPower.opt.ShowTooltips then return end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Smart-Assign: Kings for melee", 1, 1, 1)
+		GameTooltip:AddLine("Same as Smart-Assign, but with one or two paladins the melee damage dealers get Kings instead of Might.", nil, nil, nil, true)
+		GameTooltip:AddLine("Warriors, rogues, enhancement shamans, feral druids, retribution paladins. With three paladins or more nothing changes.", 0.9, 0.8, 0.4, true)
+		GameTooltip:AddLine("Ctrl: also No Salvation Heals  |  Shift: also Hunters: Salvation", 0.5, 0.8, 0.5)
+		GameTooltip:Show()
+	end)
+	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	PallyPower.extraBottomHeight = 44
+end
+
 function UI:Init()
 	button = findAutoAssignButton()
 	if not button then
@@ -579,6 +617,8 @@ function UI:Init()
 	if not okC then NS.Print("No Salvation Heals button init failed: " .. tostring(errC)) end
 	local okHS, errHS = pcall(function() UI:CreateHunterSalvButton() end)
 	if not okHS then NS.Print("Hunters: Salvation button init failed: " .. tostring(errHS)) end
+	local okMK, errMK = pcall(function() UI:CreateMeleeKingsButton() end)
+	if not okMK then NS.Print("Melee: Kings button init failed: " .. tostring(errMK)) end
 	originalText = button:GetText()
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetScript("OnClick", onClick)
@@ -640,6 +680,8 @@ function UI:SlashCommand(input)
 		self:RunNoSalvHeals()
 	elseif cmd == "huntersalv" then
 		self:RunHunterSalv()
+	elseif cmd == "meleekings" then
+		self:RunMeleeKings()
 	elseif cmd == "report" then
 		self:PrintReport()
 	elseif cmd == "blessings" or cmd == "buffs" then
@@ -673,6 +715,6 @@ function UI:SlashCommand(input)
 		NS.PriorityPanel:RefreshAllColumns()
 		NS.Print("All priorities reset to defaults.")
 	else
-		NS.Print("Commands: assign | pvp | nosalv | huntersalv | improved | specs | setspec <name> <spec> | clearspec <name> | blessings | announce | report | rescan | toggle | menu | panel | log | debug | reset")
+		NS.Print("Commands: assign | pvp | nosalv | huntersalv | meleekings | improved | specs | setspec <name> <spec> | clearspec <name> | blessings | announce | report | rescan | toggle | menu | panel | log | debug | reset")
 	end
 end

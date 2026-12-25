@@ -292,12 +292,19 @@ Rules.HealerGroups = {
 Rules.hunterSalvMode = false
 Rules.HunterSalvOrder = {4, 3, 2}
 
--- "Plain Might" mode, set by Assigner:Run on its own: one or two paladins in
--- the group, none of them with Improved Blessing of Might, and somebody can cast
--- Kings. Then Kings takes Might's place in every wishlist and Might drops to
--- where Kings stood: with so few blessings to hand out, 10% of all stats beats
--- an untalented Might. Sticky like noSalvHealsMode.
-Rules.plainMightMode = false
+-- "Melee: Kings" mode (separate button): with one or two paladins in the group
+-- the melee damage dealers get Kings where their wishlist has Might, and Might
+-- drops to where Kings stood. Assigner:Run turns it on only when the button was
+-- used, there are at most two paladins and somebody can cast Kings. Sticky like
+-- noSalvHealsMode.
+Rules.meleeKingsMode = false
+Rules.MeleeGroups = {
+	WARRIOR_DPS = true,
+	ROGUE_DPS = true,
+	SHAMAN_ENH = true,
+	DRUID_FERAL = true,
+	PALADIN_RET = true,
+}
 
 function Rules:IsNeverBless(class, blessingID)
 	local n = self.NeverBless[class]
@@ -321,7 +328,7 @@ function Rules:WishlistForGroup(class, groupKey, isTank)
 			if b ~= 4 and b ~= 3 and b ~= 2 then list[#list + 1] = b end
 		end
 	end
-	if self.plainMightMode then
+	if self.meleeKingsMode and self.MeleeGroups[class .. "_" .. groupKey] then
 		local might, kings
 		for i = 1, #list do
 			if list[i] == 2 then might = i elseif list[i] == 3 then kings = i end

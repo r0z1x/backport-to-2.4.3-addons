@@ -1169,7 +1169,7 @@ local function warnLockedImproved(pallys, ratings, locked)
 	end
 end
 
-function Assigner:Run(pvp, noSalvHeals, hunterSalv)
+function Assigner:Run(pvp, noSalvHeals, hunterSalv, meleeKings)
 	if InCombatLockdown() then return end
 	pvp = pvp and true or false
 	noSalvHeals = noSalvHeals and true or false
@@ -1249,18 +1249,19 @@ function Assigner:Run(pvp, noSalvHeals, hunterSalv)
 	-- sticky until the next run (the blessing report reads the same wishlists)
 	NS.Rules.noSalvHealsMode = noSalvHeals
 	NS.Rules.hunterSalvMode = hunterSalv
-	-- one or two paladins and no Improved Might among them: Kings replaces Might
+	-- "Melee: Kings" button: only with one or two paladins, and a Kings caster
 	do
-		local total, improved, kings = #pallys + #locked, false, false
+		local total, kings = #pallys + #locked, false
 		for _, list in ipairs({pallys, locked}) do
 			for _, p in ipairs(list) do
-				if ratings[p].castable[2] and NS.Rules:Talent(p, 2) > 0 then improved = true end
 				if ratings[p].castable[3] then kings = true end
 			end
 		end
-		NS.Rules.plainMightMode = (total <= 2) and kings and not improved
-		if NS.Rules.plainMightMode then
-			D(("Plain Might mode: %d paladin(s), no Improved Might -> Kings takes Might's place"):format(total))
+		NS.Rules.meleeKingsMode = (meleeKings and total <= 2 and kings) and true or false
+		if NS.Rules.meleeKingsMode then
+			D(("Melee Kings mode: %d paladin(s) -> melee get Kings in place of Might"):format(total))
+		elseif meleeKings then
+			D(("Melee Kings asked but not applied: %d paladin(s), Kings caster=%s"):format(total, tostring(kings)))
 		end
 	end
 	if hunterSalv then D("Hunter Salvation mode: hunters want Salvation > Kings > Might") end
@@ -1378,6 +1379,7 @@ function Assigner:Run(pvp, noSalvHeals, hunterSalv)
 			local pvpLabel = pvp and " |cff33ccff(PvP: Salv last)|r" or ""
 			if noSalvHeals then pvpLabel = pvpLabel .. " |cff33ccff(heals: no Salv)|r" end
 			if hunterSalv then pvpLabel = pvpLabel .. " |cff33ccff(hunters: Salv)|r" end
+			if NS.Rules.meleeKingsMode then pvpLabel = pvpLabel .. " |cff33ccff(melee: Kings)|r" end
 			local lightLabel = (not hasHolyPaladin) and " |cffff9900(no Holy: Light off)|r" or ""
 			local promoLabel = totalPromotions > 0
 				and (" |cff44dd44(%d promoted)|r"):format(totalPromotions) or ""
