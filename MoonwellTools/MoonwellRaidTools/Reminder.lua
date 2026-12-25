@@ -23586,7 +23586,7 @@ do
 		antiSpam = now + 0.5
 
 		local compressed = LibDeflate:CompressDeflate(r,{level = 9})
-		local encoded = LibDeflate:EncodeForWoWAddonChannel(compressed)
+		local encoded = LibDeflate:EncodeForPrint(compressed)
 
 		encoded = encoded .. "##F##"
 
@@ -23748,8 +23748,8 @@ function module:addonMessage(sender, prefix, subprefix, arg1, ...)
 
 			if type(module.db.synqText[sender])=='string' and module.db.synqText[sender]:find("##F##$") then
 				local str = module.db.synqText[sender]:sub(1,-6)
-				local decoded = LibDeflate:DecodeForWoWAddonChannel(str)
-				local decompressed = LibDeflate:DecompressDeflate(decoded)
+				local decoded = LibDeflate:DecodeForPrint(str)
+				local decompressed = decoded and LibDeflate:DecompressDeflate(decoded)
 
 				module.db.synqText[sender] = nil
 				module.db.synqIndex[sender] = nil

@@ -1886,7 +1886,7 @@ function module.main:ENCOUNTER_START()
 
 		if tal ~= "" then
 			local compressed = LibDeflate:CompressDeflate(tal,{level = 9})
-			local encoded = LibDeflate:EncodeForWoWAddonChannel(compressed)
+			local encoded = LibDeflate:EncodeForPrint(compressed)
 			
 			if encoded then
 				tal = encoded:gsub("%^","##")
@@ -2096,7 +2096,7 @@ function module:addonMessage(sender, prefix, subPrefix, ...)
 					end
 					local str2 = main:sub(2):gsub("##","^")
 						
-					local decoded = LibDeflate:DecodeForWoWAddonChannel(str2)
+					local decoded = LibDeflate:DecodeForPrint(str2)
 					if not decoded then return end
 					local decompressed = LibDeflate:DecompressDeflate(decoded)
 					if not decompressed then return end

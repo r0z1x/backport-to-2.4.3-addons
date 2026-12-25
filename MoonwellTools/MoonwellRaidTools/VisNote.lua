@@ -3578,7 +3578,7 @@ function module.options:Load()
 		end
 
 		local compressed = LibDeflate:CompressDeflate(str,{level = 9})
-		local encoded = LibDeflate:EncodeForWoWAddonChannel(compressed)
+		local encoded = LibDeflate:EncodeForPrint(compressed)
 
 		encoded = encoded .. "##F##"
 
@@ -4331,8 +4331,14 @@ function module:addonMessage(sender, prefix, ...)
 			local str = module.db.syncStr[sender]:sub(1,-6)
 			module.db.syncStr[sender] = nil
 
-			local decoded = LibDeflate:DecodeForWoWAddonChannel(str)
-			local decompressed = LibDeflate:DecompressDeflate(decoded)
+			-- 2.4.3: the addon channel is a chat line and does not carry raw bytes,
+			-- so the note travels in the printable encoding (EncodeForPrint).
+			-- A note that still arrives broken (an older build) is dropped quietly.
+			local decoded = LibDeflate:DecodeForPrint(str)
+			local decompressed = decoded and LibDeflate:DecompressDeflate(decoded)
+			if not decompressed then
+				return
+			end
 
 			module:UnpackString(decompressed,sender)
 		end

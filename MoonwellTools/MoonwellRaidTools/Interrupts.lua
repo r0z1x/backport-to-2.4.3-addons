@@ -2386,7 +2386,7 @@ function module:Sync(isExport)
 	end
 
 	local compressed = LibDeflate:CompressDeflate(r,{level = 9})
-	local encoded = LibDeflate:EncodeForWoWAddonChannel(compressed)
+	local encoded = LibDeflate:EncodeForPrint(compressed)
 
 	encoded = encoded .. "##F##"
 
@@ -2486,8 +2486,12 @@ function module:addonMessage(sender, prefix, prefix2, token, ...)
 
 			if type(module.db.lasttext)=='string' and module.db.lasttext:find("##F##$") then
 				local str = module.db.lasttext:sub(1,-6)
-				local decoded = LibDeflate:DecodeForWoWAddonChannel(str)
-				local decompressed = LibDeflate:DecompressDeflate(decoded)
+				local decoded = LibDeflate:DecodeForPrint(str)
+				local decompressed = decoded and LibDeflate:DecompressDeflate(decoded)
+				if not decompressed then
+					module.db.lasttext = nil
+					return
+				end
 
 				module:ProcessTextToData(decompressed)
 
