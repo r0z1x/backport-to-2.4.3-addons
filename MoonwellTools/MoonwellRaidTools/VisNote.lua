@@ -3380,6 +3380,16 @@ function module.options:Load()
 	function self:GenerateString(live)
 		self:SaveData()
 
+		-- the raid would drop the note anyway: say why instead of sending it
+		if not module:MayDraw() then
+			local now = GetTime()
+			if not self.noRightAt or now - self.noRightAt > 10 then
+				self.noRightAt = now
+				print("|cffff8000Moonwell Raid Tools:|r "..(ExRT.locale == "ruRU" and "рисовать для рейда могут лидер, помощники и те, кому лидер дал право (кнопка «Кто рисует»). Заметка не отправлена." or "only the raid leader, the assistants and the players the leader allowed (the Drawers button) can draw for the raid. The note was not sent."))
+			end
+			return
+		end
+
 		local uid = curr_data[1]
 		if uid then
 			VMRT.VisNote.sync_data[uid] = VMRT.VisNote.sync_data[uid] or {}
@@ -3896,6 +3906,52 @@ function module.options:Load()
 
 	self.lastUpdate = ELib:Text(self,"",8):Point("BOTTOMLEFT",self,"BOTTOMLEFT",5,2):Color()
 
+	-- who may draw: the leader ticks players, everybody else sees the list
+	local RUd = ExRT.locale == "ruRU"
+	self.Drawers = ELib:DropDown(self,220,15):Size(150):Point("BOTTOMLEFT",self,"BOTTOMLEFT",360,0):SetText(RUd and "Кто рисует" or "Drawers")
+	self.Drawers:SetScale(.8)
+	local function Drawers_Click(_,name)
+		module:SetDrawer(name, not (VMRT.VisNote.Drawers and VMRT.VisNote.Drawers[name]))
+		ELib:DropDownClose()
+	end
+	local function Drawers_Check(row,checked)
+		local data = row:GetParent().List[row.id]
+		if data and data.arg1 then
+			module:SetDrawer(data.arg1, checked)
+		end
+	end
+	function self.Drawers:PreUpdate()
+		self.List = {}
+		if not module:InRaid() then
+			self.List[1] = {text = RUd and "Вне рейда рисовать может любой в группе" or "Outside a raid anyone in the party can draw", isTitle = true}
+			return
+		end
+		local leader = module:IsLeader()
+		self.List[1] = {text = leader and (RUd and "Отметьте, кому можно рисовать" or "Tick the players who may draw") or (RUd and "Права выдаёт лидер рейда" or "The raid leader gives the right"), isTitle = true}
+		local staff, members = {}, {}
+		for i = 1, GetNumRaidMembers() do
+			local name, rank = GetRaidRosterInfo(i)
+			if name then
+				if (rank or 0) > 0 then staff[#staff + 1] = name else members[#members + 1] = name end
+			end
+		end
+		table.sort(staff)
+		table.sort(members)
+		for _, name in ipairs(staff) do
+			self.List[#self.List + 1] = {text = "|cffffd100"..name.."|r", checkable = true, checkState = true, arg1 = name,
+				func = function() end, checkFunc = function(row) row.checkButton:SetChecked(true) end}
+		end
+		for _, name in ipairs(members) do
+			local allowed = module.db.drawers[name] and true or false
+			if leader then
+				self.List[#self.List + 1] = {text = name, checkable = true, checkState = allowed, arg1 = name, func = Drawers_Click, checkFunc = Drawers_Check}
+			elseif allowed then
+				self.List[#self.List + 1] = {text = name, checkable = true, checkState = true, arg1 = name,
+					func = function() end, checkFunc = function(row) row.checkButton:SetChecked(true) end}
+			end
+		end
+	end
+
 	self.chkHidePopup = ELib:Check(self,L.VisualNoteDisablePopup,VMRT.VisNote.DisablePopup):Point("BOTTOMRIGHT",self,"BOTTOMRIGHT",-10,5):Scale(.8):Size(10,10):Left():OnClick(function(self) 
 		if self:GetChecked() then
 			VMRT.VisNote.DisablePopup = true
@@ -4060,8 +4116,10 @@ function module.main:ADDON_LOADED()
 	VMRT.VisNote = VMRT.VisNote or {}
 	VMRT.VisNote.data = VMRT.VisNote.data or {}
 	VMRT.VisNote.sync_data = VMRT.VisNote.sync_data or {}
+	VMRT.VisNote.Drawers = VMRT.VisNote.Drawers or {}
 
 	module:RegisterAddonMessage()
+	module:RegisterEvents('GROUP_ROSTER_UPDATE')
 end
 
 function module:UnpackString(str,sender)
@@ -4311,14 +4369,146 @@ function module:UnpackString(str,sender)
 	end
 end
 
+-- Who may draw for the raid --------------------------------------------------
+-- The raid leader and the assistants always may. The leader can also let chosen
+-- players draw: the list is kept in the leader's settings (VMRT.VisNote.Drawers)
+-- and sent to the raid as "VNP" (flag "0" starts a new list, "1" continues it).
+-- Everybody else keeps the list they were sent (module.db.drawers) and takes it
+-- only from the leader. "VNR" asks the leader to send it again (login, /reload).
+-- Outside a raid (a party) anyone may draw, as before.
+module.db.drawers = {}
+
+local function VN_ShortName(name)
+	return name and ExRT.F.delUnitNameServer(name) or name
+end
+
+-- rank in the raid by name: 2 leader, 1 assistant, 0 member, nil not in the raid
+function module:RaidRank(name)
+	name = VN_ShortName(name)
+	for i = 1, (GetNumRaidMembers and GetNumRaidMembers() or 0) do
+		local rname, rank = GetRaidRosterInfo(i)
+		if rname and VN_ShortName(rname) == name then
+			return rank or 0
+		end
+	end
+end
+
+function module:InRaid()
+	return (GetNumRaidMembers and GetNumRaidMembers() or 0) > 0
+end
+
+function module:IsLeader(name)
+	return module:RaidRank(name or ExRT.SDB.charName) == 2
+end
+
+function module:MayDraw(name)
+	if not module:InRaid() then
+		return true
+	end
+	name = VN_ShortName(name or ExRT.SDB.charName)
+	local rank = module:RaidRank(name)
+	if rank and rank > 0 then
+		return true
+	end
+	return rank == 0 and module.db.drawers[name] and true or false
+end
+
+-- leader only: send the list to the raid
+function module:SendDrawers()
+	if not module:IsLeader() or not VMRT then
+		return
+	end
+	local saved = VMRT.VisNote.Drawers or {}
+	wipe(module.db.drawers)
+	local flag, line = "0", ""
+	for name in pairs(saved) do
+		if module:RaidRank(name) == 0 then
+			module.db.drawers[name] = true
+			if #line + #name + 1 > 200 then
+				ExRT.F.SendExMsg("VNP", flag .. "\t" .. line)
+				flag, line = "1", ""
+			end
+			line = line .. (line ~= "" and "," or "") .. name
+		end
+	end
+	ExRT.F.SendExMsg("VNP", flag .. "\t" .. line)
+end
+
+-- leader only: give or take the right, then tell the raid
+function module:SetDrawer(name, allowed)
+	if not module:IsLeader() or not VMRT then
+		return
+	end
+	VMRT.VisNote.Drawers = VMRT.VisNote.Drawers or {}
+	VMRT.VisNote.Drawers[VN_ShortName(name)] = allowed and true or nil
+	module:SendDrawers()
+end
+
+do
+	local sendAt, askedLeader
+	local function Later()
+		sendAt = nil
+		module:SendDrawers()
+	end
+	-- a roster change: the leader sends the list again (a new member has none),
+	-- the others drop a list that came from another leader and ask for the new one
+	function module.main:GROUP_ROSTER_UPDATE()
+		if not module:InRaid() then
+			wipe(module.db.drawers)
+			askedLeader = nil
+			return
+		end
+		if module:IsLeader() then
+			askedLeader = nil
+			if not sendAt then
+				sendAt = true
+				ExRT.F.ScheduleTimer(Later, 3)
+			end
+			return
+		end
+		local leader
+		for i = 1, GetNumRaidMembers() do
+			local rname, rank = GetRaidRosterInfo(i)
+			if rank == 2 then leader = rname break end
+		end
+		if leader and leader ~= askedLeader then
+			askedLeader = leader
+			wipe(module.db.drawers)
+			ExRT.F.SendExMsg("VNR", "")
+		end
+	end
+	function module:AnswerDrawersRequest()
+		if module:IsLeader() and not sendAt then
+			sendAt = true
+			ExRT.F.ScheduleTimer(Later, 2)
+		end
+	end
+end
+
 module.db.syncStr = {}
 function module:addonMessage(sender, prefix, ...)
+	if prefix == "VNP" then
+		if sender == ExRT.SDB.charKey or sender == ExRT.SDB.charName or not module:IsLeader(sender) then
+			return
+		end
+		local flag, names = ...
+		if flag == "0" then
+			wipe(module.db.drawers)
+		end
+		for name in (names or ""):gmatch("[^,]+") do
+			module.db.drawers[name] = true
+		end
+		return
+	elseif prefix == "VNR" then
+		module:AnswerDrawersRequest()
+		return
+	end
 	if prefix == "VN" then
 		local _, zoneType, difficulty, _, maxPlayers, _, _, mapID = GetInstanceInfo()
 		if difficulty == 7 or difficulty == 17 then
 			return
 		end
-		if (IsInRaid() and not ExRT.F.IsPlayerRLorOfficer(sender))
+		if not module:MayDraw(sender)
 			or sender == ExRT.SDB.charKey 
 			or sender == ExRT.SDB.charName 
 		then
@@ -4401,7 +4591,7 @@ do
 		if VMRT and VMRT.VisNote and VMRT.VisNote.DisablePopup then
 			return
 		end
-		frame.player:SetText(player)
+		frame.player:SetText(player.." "..(ExRT.locale == "ruRU" and "рисует заметку" or "is drawing a note"))
 		frame:Show()
 	end
 
