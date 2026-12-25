@@ -2450,9 +2450,32 @@ end
 function PallyPower:CheckLeader(nick)
 	if leaders[nick] == true then
 		return true
-	else
+	end
+	-- The table is refilled by UpdateRoster a second after a roster event, so it
+	-- can lag behind (a fresh group, a promotion). Ask the client directly as
+	-- well, or an assignment sent by the leader in that window is refused.
+	if not nick or (IsInstanceGroup() and IsInInstance()) then
 		return false
 	end
+	local raid = GetNumRaidMembers and GetNumRaidMembers() or 0
+	if raid > 0 then
+		for i = 1, raid do
+			local name, rank = GetRaidRosterInfo(i)
+			if name == nick then
+				return (rank or 0) > 0
+			end
+		end
+		return false
+	end
+	if nick == self.player then
+		return IsPartyLeader and IsPartyLeader() and true or false
+	end
+	for i = 1, (GetNumPartyMembers and GetNumPartyMembers() or 0) do
+		if UnitName("party" .. i) == nick then
+			return UnitIsPartyLeader and UnitIsPartyLeader("party" .. i) and true or false
+		end
+	end
+	return false
 end
 
 function PallyPower:CheckMainTanks(nick)
