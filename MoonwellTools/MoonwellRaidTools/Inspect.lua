@@ -345,6 +345,59 @@ local function InspectQueue()
 	end
 end
 
+-- The player's own talents: a spec switch gives no talent event on this server, only the spell book
+-- changes, so the talents are compared after each of these events and the own row is rebuilt.
+do
+	local function Signature()
+		local t = {}
+		for tab=1,GetNumTalentTabs() or 0 do
+			for i=1,GetNumTalents(tab) or 0 do
+				local _,_,_,_,rank = GetTalentInfo(tab,i)
+				t[#t+1] = rank or 0
+			end
+		end
+		return table.concat(t)
+	end
+	local last,checkAt
+	local watcher = CreateFrame("Frame")
+	watcher:RegisterEvent("CHARACTER_POINTS_CHANGED")
+	watcher:RegisterEvent("SPELLS_CHANGED")
+	watcher:RegisterEvent("LEARNED_SPELL_IN_TAB")
+	watcher:SetScript("OnEvent",function()
+		checkAt = GetTime() + 1
+	end)
+	watcher:SetScript("OnUpdate",function()
+		if not checkAt or GetTime() < checkAt then
+			return
+		end
+		checkAt = nil
+		local now = Signature()
+		if last == nil then
+			last = now
+			return
+		elseif last == now then
+			return
+		end
+		last = now
+		MRT243.ForgetOwnTalents()
+		MRT243.AskRoles()
+		module.db.selfInspectAt = nil
+		module:InspectSelf()
+		if MRT243.OnGearScore then
+			MRT243.OnGearScore()	-- redraws the Raid Inspect page when it is open
+		end
+	end)
+end
+
+-- the server told another talent tree or other points for a member: look at him again
+function MRT243.OnSpecChange(name)
+	if name ~= UnitName("player") and module.db.inspectDB[name] then
+		lastCheckNext[name] = nil
+		module.db.inspectQuery[name] = GetTime()
+		module.db.inspectNotItemsOnly[name] = true
+	end
+end
+
 -- every 5 minutes the group is looked at again: a change of talents gives no event, and a member
 -- who was out of reach the first time may be near now
 C_Timer.NewTicker(300,function()
@@ -767,6 +820,10 @@ function module:InspectSelf()
 	data.lastUpdateTime = time()
 	data.GUID = UnitGUID("player")
 	module.db.inspectQuery[name] = nil
+	do
+		local ok,talentsStr = pcall(module.GetInspectTalentsClassicData,module,class,true)
+		data.talentsStr = ok and talentsStr and time()..":"..talentsStr or nil
+	end
 
 	-- InspectItems works only inside a live inspect: give it one for the call
 	local id,cleared = module.db.inspectID,module.db.inspectCleared
@@ -1781,7 +1838,8 @@ else
 end
 
 
-function module:GetInspectTalentsClassicData(class)
+-- own: the player's own talents, not those of the inspected unit
+function module:GetInspectTalentsClassicData(class,own)
 	if not ExRT.isBC then
 		return
 	end
@@ -1793,7 +1851,7 @@ function module:GetInspectTalentsClassicData(class)
 	for spec=1,3 do
 		local selectedNum = 0
 		for talPos=1,31 do
-			local name, iconTexture, tier, column, rank, maxRank, isExceptional, available = GetTalentInfoClassic(spec, talPos, true)
+			local name, iconTexture, tier, column, rank, maxRank, isExceptional, available = GetTalentInfoClassic(spec, talPos, not own)
 			if name and maxRank > 0 and rank > 0 then
 				talents = (talents and talents..":" or "") .. (module.TALENTDATA[class][spec][tier][column] or 0) .. ":" .. rank .. maxRank
 				selectedNum = selectedNum + 1

@@ -1324,9 +1324,9 @@ function module.options:Load()
 		end
 		local tree,points
 		local spec = MRT243.serverSpec[short]
-		if spec then
+		if spec and short ~= UnitName("player") then
 			tree,points = spec[1],spec[2]
-		elseif short == UnitName("player") then
+		elseif short == UnitName("player") then	-- the own talents are read at once, the server line may be older
 			local p,best = {},0
 			for tab=1,GetNumTalentTabs() or 0 do
 				local _,_,n = GetTalentTabInfo(tab)
@@ -2809,6 +2809,16 @@ function module.options:Load()
 			module.options.RaidIlvl()
 		end
 	end
+
+	-- while the page is open the server is asked every 15 s: a member may change his spec or his gear
+	local asker,askAt = CreateFrame("Frame",nil,self),0
+	asker:SetScript("OnUpdate",function()
+		local now = GetTime()
+		if now >= askAt then
+			askAt = now + 15
+			MRT243.AskRoles()
+		end
+	end)
 
 	function self:OnShow()
 		MRT243.AskRoles()	-- the same answer carries the gear score

@@ -829,8 +829,12 @@ local function serverRoles(text)
 				local points = a .. "/" .. b .. "/" .. c
 				local spec = MRT243.serverSpec[name]
 				if not spec or spec[1] ~= tonumber(tree) or spec[2] ~= points then
+					local known = spec ~= nil
 					MRT243.serverSpec[name] = { tonumber(tree), points }
 					scoreChange = true
+					if known and MRT243.OnSpecChange then
+						MRT243.OnSpecChange(name)
+					end
 				end
 			end
 		end
