@@ -1085,9 +1085,10 @@ end
 local function fixWastedGreaters(overrides, pallys, members, locked)
 	local fixed = 0
 	for classID = 1, PALLYPOWER_MAXCLASSES do
-		local total, hasPet = 0, false
+		local total, hasPet, hasTank = 0, false, false
 		for _, m in ipairs(members[classID]) do
 			if m.isPet then hasPet = true else total = total + 1 end
+			if m.isTank then hasTank = true end
 		end
 		if total > 0 and not hasPet then
 			for _, pally in ipairs(pallys) do
@@ -1113,7 +1114,9 @@ local function fixWastedGreaters(overrides, pallys, members, locked)
 						best = tankWants
 					else
 						for b, c in pairs(counts) do
-							if not taken[b] and (c > bestCount or (c == bestCount and best and b < best)) then
+							-- a class with a tank never gets Salvation as its 30-min blessing:
+							-- it stays a 10-min cast on those who want it
+							if not taken[b] and not (hasTank and b == 4) and (c > bestCount or (c == bestCount and best and b < best)) then
 								best, bestCount = b, c
 							end
 						end
