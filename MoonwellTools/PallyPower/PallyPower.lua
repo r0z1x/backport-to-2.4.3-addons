@@ -1476,6 +1476,10 @@ end
 function PallyPower:ScanSpells()
 	--self:Debug("[ScanSpells]")
 	if isPally then
+		-- the icon -> talent map is rebuilt on every scan: at login OnEnable runs
+		-- before the client has the talents, and a map filled only there stayed
+		-- empty, so the improved points showed up only after /reload
+		self:ScanTalents()
 		self.talentSignature = TalentSignature()
 		local book = ScanSpellBook()
 		local RankInfo = {}
