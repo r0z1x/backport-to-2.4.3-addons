@@ -311,7 +311,7 @@ function PallyPower:OnEnable()
 	self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 	self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED")
-	self:RegisterEvent("PLAYER_REGEN_ENABLED", "ClearAutoBuffPreset")
+	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	-- 2.4.3: GROUP_JOINED / GROUP_LEFT / GROUP_ROSTER_UPDATE / PLAYER_ROLES_ASSIGNED
 	-- do not exist on 8606. The roster events of this client are RAID_ROSTER_UPDATE
 	-- and PARTY_MEMBERS_CHANGED; joining and leaving a group are derived from them
@@ -319,7 +319,9 @@ function PallyPower:OnEnable()
 	self:RegisterEvent("PARTY_LEADER_CHANGED", "PLAYER_ROLES_ASSIGNED")
 	self:RegisterEvent("UPDATE_BINDINGS", "BindKeys")
 	self:RegisterEvent("CHANNEL_UI_UPDATE", "ReportChannels")
-	self:RegisterBucketEvent("SPELLS_CHANGED", 1, "SPELLS_CHANGED")
+	-- a spec switch that keeps the same spellbook fires no SPELLS_CHANGED, so the
+	-- improved-blessing points ("7+2") went stale until /reload
+	self:RegisterBucketEvent({"SPELLS_CHANGED", "CHARACTER_POINTS_CHANGED", "LEARNED_SPELL_IN_TAB"}, 1, "SPELLS_CHANGED")
 	self:RegisterBucketEvent("PLAYER_ENTERING_WORLD", 2, "PLAYER_ENTERING_WORLD")
 	self:RegisterBucketEvent({"RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "PLAYER_REGEN_ENABLED", "UNIT_PET", "UNIT_AURA"}, 1, "UpdateRoster")
 	self:RegisterBucketEvent({"RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED"}, 1, "GroupRosterChanged")
@@ -825,6 +827,10 @@ function PallyPowerBlessingsGrid_Update(self, elapsed)
 					end
 					if CooldownInfo[id].text then
 						txt = CooldownInfo[id].text
+					end
+					-- points in the talent that improves the spell (Improved Lay on Hands)
+					if txt and (CooldownInfo[id].talent or 0) > 0 then
+						txt = txt .. " |cffffffff+" .. CooldownInfo[id].talent .. "|r"
 					end
 					_G[fname .. "CSkill" .. id]:SetText(txt)
 				else
@@ -1444,9 +1450,33 @@ local function TalentPointsByTexture(texture)
 	return select(5, GetTalentInfo(loc[1], loc[2])) or 0
 end
 
+-- every talent's spent points in one string; a change means the talents were
+-- respecced or the spec was switched
+local function TalentSignature()
+	local sig = {}
+	for t = 1, GetNumTalentTabs() do
+		for i = 1, GetNumTalents(t) do
+			sig[#sig + 1] = select(5, GetTalentInfo(t, i)) or 0
+		end
+	end
+	return table.concat(sig)
+end
+
+-- polled once a second from ButtonsUpdate: no client event is guaranteed on a
+-- server-side spec switch
+function PallyPower:CheckTalentsChanged()
+	if not initialized or not isPally then
+		return
+	end
+	if TalentSignature() ~= self.talentSignature then
+		self:SPELLS_CHANGED()
+	end
+end
+
 function PallyPower:ScanSpells()
 	--self:Debug("[ScanSpells]")
 	if isPally then
+		self.talentSignature = TalentSignature()
 		local book = ScanSpellBook()
 		local RankInfo = {}
 		for i = 1, #self.Spells do -- find max spell ranks
@@ -1487,6 +1517,11 @@ function PallyPower:ScanSpells()
 					CooldownInfo[cd] = {}
 				end
 			end
+		end
+		if CooldownInfo[1] then -- Improved Lay on Hands shares the spell's icon
+			local loh = GetSpellInfo(633)
+			local known = loh and book[loh]
+			CooldownInfo[1].talent = known and TalentPointsByTexture(known.texture) or 0
 		end
 		isPally = true
 		if not AllPallys[self.player].subgroup then
@@ -1638,6 +1673,9 @@ function PallyPower:SendSelf(sender)
 		else
 			Cooldowns = ":n:n:n:n"
 		end
+		-- trailing field: Improved Lay on Hands points (older builds ignore it)
+		CooldownInfo = AllPallys[self.player].CooldownInfo
+		Cooldowns = Cooldowns .. ":" .. ((CooldownInfo[1] and CooldownInfo[1].talent) or 0)
 
 		if sender and not leader then
 			--self:Debug("[SendFreeAssign] - WHISPER: " .. sender)
@@ -2248,7 +2286,7 @@ function PallyPower:ParseMessage(sender, msg)
 	end
 
 	if strfind(msg, "COOLDOWNS") then
-		local _, duration1, remaining1, duration2, remaining2 = strsplit(":", msg)
+		local _, duration1, remaining1, duration2, remaining2, talent1 = strsplit(":", msg)
 		if AllPallys[sender] then
 			if not AllPallys[sender].CooldownInfo then
 				AllPallys[sender].CooldownInfo = {}
@@ -2259,6 +2297,9 @@ function PallyPower:ParseMessage(sender, msg)
 				remaining1 = tonumber(remaining1)
 				AllPallys[sender].CooldownInfo[1].start = GetTime() - (duration1 - remaining1)
 				AllPallys[sender].CooldownInfo[1].duration = duration1
+			end
+			if AllPallys[sender].CooldownInfo[1] then
+				AllPallys[sender].CooldownInfo[1].talent = tonumber(talent1) or 0
 			end
 			if not AllPallys[sender].CooldownInfo[2] and remaining2 ~= "n" then
 				AllPallys[sender].CooldownInfo[2] = {}
@@ -2737,6 +2778,91 @@ function PallyPower:CreateLayout()
 	self:UpdateLayout()
 end
 
+-- 2.4.3: addon code cannot show or hide a casting button in combat, but the
+-- client's own SecureStateHeader can: a click on a child changes the header's
+-- state ("newstate") and every child is shown only in its "showstates". The
+-- class and player buttons become children of such a header, so that in combat
+-- a right click on a class button opens the list of its players.
+-- State 0 = no list, state N = the list of class button N.
+-- Built on the first fight with the combat mode on, so that with the mode off
+-- the buttons stay exactly as they were.
+function PallyPower:CreateStateHeader()
+	if self.stateHeader or InCombatLockdown() or not self.classButtons then return end
+	local header = CreateFrame("Frame", "PallyPowerStateHeader", self.Header, "SecureStateHeaderTemplate")
+	header:SetWidth(1)
+	header:SetHeight(1)
+	header:SetPoint("CENTER", self.Header, "CENTER", 0, 0)
+	header:Show()
+	for cb = 1, PALLYPOWER_MAXCLASSES do
+		local cButton = self.classButtons[cb]
+		local shown = cButton:IsShown()
+		header:SetAttribute("addchild", cButton) -- re-parents the button to the header
+		cButton:SetFrameStrata("LOW")
+		if shown then cButton:Show() else cButton:Hide() end
+		for _, pb in ipairs(self.playerButtons[cb]) do
+			header:SetAttribute("addchild", pb)
+			pb:SetFrameStrata("DIALOG")
+			pb:Hide()
+		end
+	end
+	self.stateHeader = header
+end
+
+-- Called from PLAYER_REGEN_DISABLED, the last moment a button can be set up.
+-- With the combat mode on, for the fight:
+--   left click on a class button  = the blessing picked now: the greater one
+--     somebody lacks, else the normal one somebody lacks, else the greater one;
+--   right click on a class button = open or close the list of its players;
+--   in the list: left click = greater, right click = normal blessing on the player.
+function PallyPower:ArmCombatButtons()
+	if InCombatLockdown() or not self.classButtons then return end
+	if not (isPally and self.opt.autobuff.combat) then return end
+	self:CreateStateHeader()
+	if not self.stateHeader then return end
+	for cb = 1, PALLYPOWER_MAXCLASSES do
+		local cButton = self.classButtons[cb]
+		local classID = cButton:GetAttribute("classID")
+		local used = cButton:GetAttribute("Display") == 1 and classID and classID > 0
+		if used then
+			self:ButtonPreClick(cButton, "LeftButton")
+			if not cButton:GetAttribute("macrotext1") then
+				self:ButtonPostClick(cButton, "LeftButton")
+			end
+			cButton:SetAttribute("macrotext2", nil)
+			cButton:SetAttribute("*newstate2", cb .. ":0;*:" .. cb)
+		end
+		for _, pb in ipairs(self.playerButtons[cb]) do
+			local playerID = pb:GetAttribute("playerID")
+			if used and playerID and playerID > 0 then
+				pb:SetAttribute("showstates", tostring(cb))
+			else
+				pb:SetAttribute("showstates", "99") -- a state that never comes
+			end
+			pb:Hide()
+		end
+	end
+	self.stateHeader:SetAttribute("state", "0")
+	self.combatArmed = true
+end
+
+function PallyPower:DisarmCombatButtons()
+	if not self.combatArmed or InCombatLockdown() or not self.stateHeader then return end
+	self.stateHeader:SetAttribute("state", "0")
+	for cb = 1, PALLYPOWER_MAXCLASSES do
+		self.classButtons[cb]:SetAttribute("*newstate2", nil)
+		for _, pb in ipairs(self.playerButtons[cb]) do
+			pb:SetAttribute("showstates", nil)
+			pb:Hide()
+		end
+	end
+	self.combatArmed = nil
+end
+
+function PallyPower:PLAYER_REGEN_ENABLED()
+	self:ClearAutoBuffPreset()
+	self:DisarmCombatButtons()
+end
+
 -- Insecure replacement for the secure hover cascade. Hovering the auto button
 -- reveals the class buttons; hovering a class button reveals that class's player
 -- popups (and hides the others). A lightweight OnUpdate driver hides the
@@ -3083,7 +3209,7 @@ function PallyPower:UpdateLayout()
 		cButton:SetAttribute("Display", 0)
 		cButton:SetAttribute("classID", 0)
 		cButton:Hide()
-		local pButtons = self.playerButtons[cbNum]
+		local pButtons = self.playerButtons[i] -- was [cbNum]: only one column got reset
 		for pbNum = 1, PALLYPOWER_MAXPERCLASS do
 			local pButton = pButtons[pbNum]
 			pButton:SetAttribute("Display", 0)
@@ -3532,6 +3658,7 @@ end
 
 function PallyPower:ButtonsUpdate()
 	--self:Debug("ButtonsUpdate()")
+	self:CheckTalentsChanged()
 	local minClassExpire, minClassDuration, minSpecialExpire, minSpecialDuration, sumnhave, sumnneed, sumnspecial = 9999, 9999, 9999, 9999, 0, 0, 0
 	for cbNum = 1, PALLYPOWER_MAXCLASSES do -- scan classes and if populated then assign textures, etc
 		local cButton = self.classButtons[cbNum]
@@ -3672,12 +3799,21 @@ function PallyPower:GetUnitIdByName(name)
 	end
 end
 
+-- A greater blessing with less than this many seconds left is recast by the
+-- left click (auto buff button and class buttons). Set in the options, in minutes.
+function PallyPower:GreaterRefreshTime()
+	local minutes = tonumber(self.opt.autobuff.greaterRefresh) or 10
+	if minutes < 1 then minutes = 1 elseif minutes > 29 then minutes = 29 end
+	return minutes * 60
+end
+
 function PallyPower:GetUnitAndSpellSmart(classid, mousebutton)
 	local class = classes[classid]
 	local now = time()
 	-- Greater Blessings
 	if (mousebutton == "LeftButton") then
-		local minExpire, classMinExpire, classNeedsBuff, classMinUnitPenalty, classMinUnit, classMinSpell, classMaxSpell = 600, 600, true, 600, nil, nil, nil
+		local refresh = self:GreaterRefreshTime()
+		local minExpire, classMinExpire, classNeedsBuff, classMinUnitPenalty, classMinUnit, classMinSpell, classMaxSpell = refresh, refresh, true, 600, nil, nil, nil
 		for _, unit in pairs(class) do
 			local spellID, gspellID = self:GetSpellID(classid, unit.name)
 			local spell = self.Spells[spellID]
@@ -4154,6 +4290,7 @@ end
 function PallyPower:PLAYER_REGEN_DISABLED()
 	local button = self.autoButton
 	if not button or InCombatLockdown() then return end
+	self:ArmCombatButtons()
 	button:SetAttribute("unit", nil)
 	button:SetAttribute("spell", nil)
 	if not (isPally and self.opt.autobuff.combat and self.opt.autobuff.active ~= false) then return end
@@ -4246,9 +4383,10 @@ function PallyPower:AutoBuff(button, mousebutton)
 	local greater = (mousebutton == "LeftButton" or mousebutton == "Hotkey2")
 	if greater then
 		-- Greater Blessings
-		local minExpire, minUnit, minSpell, maxSpell = 600, nil, nil, nil
+		local refresh = self:GreaterRefreshTime()
+		local minExpire, minUnit, minSpell, maxSpell = refresh, nil, nil, nil
 		for i = 1, PALLYPOWER_MAXCLASSES do
-			local classMinExpire, classNeedsBuff, classMinUnitPenalty, classMinUnit, classMinSpell, classMaxSpell = 600, true, 600, nil, nil, nil
+			local classMinExpire, classNeedsBuff, classMinUnitPenalty, classMinUnit, classMinSpell, classMaxSpell = refresh, true, 600, nil, nil, nil
 			for j = 1, PALLYPOWER_MAXPERCLASS do
 				if (classes[i] and classes[i][j]) then
 					local unit = classes[i][j]
@@ -4318,7 +4456,7 @@ function PallyPower:AutoBuff(button, mousebutton)
 				maxSpell = classMaxSpell
 			end
 		end
-		if (minExpire < 600) then
+		if (minExpire < refresh) then
 			local button = self.autoButton
 			button:SetAttribute("unit", minUnit.unitid)
 			button:SetAttribute("spell", maxSpell)

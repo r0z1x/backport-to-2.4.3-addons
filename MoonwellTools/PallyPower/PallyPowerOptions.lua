@@ -590,6 +590,23 @@ PallyPower.options = {
 								PallyPower.opt.autobuff.waitforpeople = val
 								PallyPower:UpdateRoster()
 							end
+						},
+						auto_refresh = {
+							order = 3,
+							type = "range",
+							name = L["Greater Blessing refresh time"],
+							desc = L["Left click (Auto Buff Button and Class Buff Buttons) recasts a Greater Blessing once it has less than this many minutes left."],
+							width = 1.5,
+							min = 1,
+							max = 29,
+							step = 1,
+							get = function(info)
+								return PallyPower.opt.autobuff.greaterRefresh or 10
+							end,
+							set = function(info, val)
+								PallyPower.opt.autobuff.greaterRefresh = val
+								PallyPower:UpdateRoster()
+							end
 						}
 					}
 				},
