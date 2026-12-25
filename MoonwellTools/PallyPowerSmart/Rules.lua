@@ -292,6 +292,13 @@ Rules.HealerGroups = {
 Rules.hunterSalvMode = false
 Rules.HunterSalvOrder = {4, 3, 2}
 
+-- "Plain Might" mode, set by Assigner:Run on its own: one or two paladins in
+-- the group, none of them with Improved Blessing of Might, and somebody can cast
+-- Kings. Then Kings takes Might's place in every wishlist and Might drops to
+-- where Kings stood: with so few blessings to hand out, 10% of all stats beats
+-- an untalented Might. Sticky like noSalvHealsMode.
+Rules.plainMightMode = false
+
 function Rules:IsNeverBless(class, blessingID)
 	local n = self.NeverBless[class]
 	return (n and n[blessingID]) and true or false
@@ -312,6 +319,15 @@ function Rules:WishlistForGroup(class, groupKey, isTank)
 		for _, b in ipairs(self.HunterSalvOrder) do list[#list + 1] = b end
 		for _, b in ipairs(rest) do
 			if b ~= 4 and b ~= 3 and b ~= 2 then list[#list + 1] = b end
+		end
+	end
+	if self.plainMightMode then
+		local might, kings
+		for i = 1, #list do
+			if list[i] == 2 then might = i elseif list[i] == 3 then kings = i end
+		end
+		if might and kings and might < kings then
+			list[might], list[kings] = 3, 2
 		end
 	end
 	if isTank then

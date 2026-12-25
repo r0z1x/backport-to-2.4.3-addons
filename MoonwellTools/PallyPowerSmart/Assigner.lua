@@ -1249,6 +1249,20 @@ function Assigner:Run(pvp, noSalvHeals, hunterSalv)
 	-- sticky until the next run (the blessing report reads the same wishlists)
 	NS.Rules.noSalvHealsMode = noSalvHeals
 	NS.Rules.hunterSalvMode = hunterSalv
+	-- one or two paladins and no Improved Might among them: Kings replaces Might
+	do
+		local total, improved, kings = #pallys + #locked, false, false
+		for _, list in ipairs({pallys, locked}) do
+			for _, p in ipairs(list) do
+				if ratings[p].castable[2] and NS.Rules:Talent(p, 2) > 0 then improved = true end
+				if ratings[p].castable[3] then kings = true end
+			end
+		end
+		NS.Rules.plainMightMode = (total <= 2) and kings and not improved
+		if NS.Rules.plainMightMode then
+			D(("Plain Might mode: %d paladin(s), no Improved Might -> Kings takes Might's place"):format(total))
+		end
+	end
 	if hunterSalv then D("Hunter Salvation mode: hunters want Salvation > Kings > Might") end
 	if noSalvHeals then D("No Salvation Heals mode: Salvation removed from healer wishlists") end
 
