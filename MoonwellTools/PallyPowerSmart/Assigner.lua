@@ -1076,6 +1076,68 @@ local function reseatGreaters(members, pallys, ratings, hasHolyPaladin, locked)
 end
 
 -------------------------------------------------------------------------------
+-- wasted greater: when a paladin gives every member of a class a 10-min
+-- blessing, his 30-min greater of that class reaches nobody (two paladins of
+-- different specs is the usual case: one each is no >50% majority, so the
+-- promotion leaves it). One of those blessings becomes the greater - the
+-- tank's first, else the most common - and its 10-min casts are dropped.
+-------------------------------------------------------------------------------
+local function fixWastedGreaters(overrides, pallys, members, locked)
+	local fixed = 0
+	for classID = 1, PALLYPOWER_MAXCLASSES do
+		local total, hasPet = 0, false
+		for _, m in ipairs(members[classID]) do
+			if m.isPet then hasPet = true else total = total + 1 end
+		end
+		if total > 0 and not hasPet then
+			for _, pally in ipairs(pallys) do
+				local covered, counts, tankWants, n = {}, {}, nil, 0
+				for _, ov in ipairs(overrides) do
+					if ov.pally == pally and ov.classID == classID and not covered[ov.member] then
+						covered[ov.member] = true
+						n = n + 1
+						counts[ov.blessing] = (counts[ov.blessing] or 0) + 1
+						if ov.isTank and not tankWants then tankWants = ov.blessing end
+					end
+				end
+				local current = PallyPower_Assignments[pally] and PallyPower_Assignments[pally][classID] or 0
+				if n == total and current ~= 0 and not (locked and locked[pally]) then
+					local taken = {}
+					for _, p in ipairs(pallys) do
+						if p ~= pally then
+							taken[PallyPower_Assignments[p] and PallyPower_Assignments[p][classID] or 0] = true
+						end
+					end
+					local best, bestCount = nil, 0
+					if tankWants and not taken[tankWants] then
+						best = tankWants
+					else
+						for b, c in pairs(counts) do
+							if not taken[b] and (c > bestCount or (c == bestCount and best and b < best)) then
+								best, bestCount = b, c
+							end
+						end
+					end
+					if best and best ~= current then
+						write(pally, classID, best)
+						for i = #overrides, 1, -1 do
+							local ov = overrides[i]
+							if ov.pally == pally and ov.classID == classID and ov.blessing == best then
+								table.remove(overrides, i)
+							end
+						end
+						fixed = fixed + 1
+						D(("  WASTED col %s: %s greater %s->%s"):format(
+							className(classID), shortName(pally), bstr(current), bstr(best)))
+					end
+				end
+			end
+		end
+	end
+	return fixed
+end
+
+-------------------------------------------------------------------------------
 -- apply overrides (tanks first)
 -------------------------------------------------------------------------------
 
@@ -1337,6 +1399,10 @@ function Assigner:Run(pvp, noSalvHeals, hunterSalv, meleeKings)
 		end
 	else
 		overrides, stats = computeOverrides(members, pallys, ratings, true, hasHolyPaladin, locked)
+	end
+
+	if not selfOnly then
+		fixWastedGreaters(overrides, pallys, members, locked)
 	end
 
 	NS.Rules.pvpMode = false  -- all wishlist consumers done; restore normal order
