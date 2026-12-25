@@ -791,6 +791,7 @@ local rosterSoon
 -- give a reason, two seconds after the last of them and not oftener than the server answers
 local ROLE = { T = "TANK", H = "HEALER", D = "DAMAGER" }
 local roleAsk, roleLast, roleChange = nil, 0, nil
+local scoreChange
 function MRT243.AskRoles() roleAsk = GetTime() + 2 end
 local function askRoles()
 	local now = GetTime()
@@ -806,6 +807,21 @@ local function serverRoles(text)
 			fire("GROUP_ROSTER_UPDATE")
 			if MRT243.OnRoles then
 				MRT243.OnRoles()
+			end
+		end
+		if scoreChange then
+			scoreChange = nil
+			if MRT243.OnGearScore then
+				MRT243.OnGearScore()
+			end
+		end
+	elseif strfind(text, "^G/") then
+		-- the gear score of the members, as the server counts it (.gs)
+		for name, score in string.gmatch(text, "([^/,=]+)=(%d+)") do
+			score = tonumber(score)
+			if MRT243.gearScore[name] ~= score then
+				MRT243.gearScore[name] = score
+				scoreChange = true
 			end
 		end
 	elseif strfind(text, "^R/") then

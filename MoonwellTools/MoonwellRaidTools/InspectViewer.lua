@@ -1369,6 +1369,11 @@ function module.options:Load()
 					line.spec:Show()
 
 					local ilvl_def = format("%.2f",data.ilvl or 0)
+					-- 2.4.3: the server's gear score (the number of .gs) stands in place of the item level average
+					local serverScore = MRT243.gearScore[ExRT.F.delUnitNameServer(name)]
+					if serverScore then
+						ilvl_def = "|cffffd100"..serverScore.."|r"
+					end
 					if type(data.corruption)=='number' and data.corruption >= 1 then
 						local essenceResist = 0
 						if data.essence then
@@ -1912,7 +1917,10 @@ function module.options:Load()
 					line.spec.texture:SetTexture("Interface\\Icons\\INV_MISC_QUESTIONMARK")
 					line.spec.id = nil
 					line.spec:Show()
-					line.ilvl:SetText("")
+					do
+						local serverScore = MRT243.gearScore[ExRT.F.delUnitNameServer(name)]
+						line.ilvl:SetText(serverScore and ("|cffffd100"..serverScore.."|r") or "")
+					end
 
 					line.relic1:SetText("")
 					line.relic2:SetText("")
@@ -2043,6 +2051,10 @@ function module.options:Load()
 						line.spec:Show()
 
 						local ilvl_def = format("%.2f",data.ilvl or 0)
+						local serverScore = MRT243.gearScore[ExRT.F.delUnitNameServer(name)]
+						if serverScore then
+							ilvl_def = "|cffffd100"..serverScore.."|r"
+						end
 						line.ilvl:SetText(ilvl_def)
 
 						local tree = parentModule.db.inspectTrees[spec]
@@ -2142,6 +2154,20 @@ function module.options:Load()
 		local gMax = ExRT.F.GetRaidDiffMaxGroup()
 		local ilvl = 0
 		local countPeople = 0
+
+		-- 2.4.3: the average of the server's gear score, when the server gave it
+		for _, name, subgroup in ExRT.F.IterateRoster do
+			local serverScore = name and MRT243.gearScore[ExRT.F.delUnitNameServer(name)]
+			if subgroup <= gMax and serverScore and serverScore > 0 then
+				countPeople = countPeople + 1
+				ilvl = ilvl + serverScore
+			end
+		end
+		if countPeople > 0 then
+			self.raidItemLevel:SetText((ExRT.locale == "ruRU" and "Средний GearScore рейда" or "Raid GearScore")..": "..format("%d",ilvl / countPeople).." ("..format(L.InspectViewerRaidIlvlData,countPeople)..")")
+			return
+		end
+		ilvl, countPeople = 0, 0
 
 		for _, name, subgroup in ExRT.F.IterateRoster do
 			if subgroup <= gMax and module.db.inspectDB[name] and module.db.inspectDB[name].ilvl and module.db.inspectDB[name].ilvl >= 1 then
@@ -2720,7 +2746,16 @@ function module.options:Load()
 		ExRT.F.ScheduleTimer(module.options.showPage, 4)
 	end
 
+	-- a fresh answer of the server: redraw the list and the raid average
+	MRT243.OnGearScore = function()
+		if module.options:IsVisible() then
+			module.options.ReloadPage()
+			module.options.RaidIlvl()
+		end
+	end
+
 	function self:OnShow()
+		MRT243.AskRoles()	-- the same answer carries the gear score
 		self:showPage()
 	end
 	module:RegisterEvents("INSPECT_READY")
