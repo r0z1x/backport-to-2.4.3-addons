@@ -1172,8 +1172,11 @@ end
 function Assigner:Run(pvp, noSalvHeals, hunterSalv, meleeKings)
 	if InCombatLockdown() then return end
 	pvp = pvp and true or false
-	noSalvHeals = noSalvHeals and true or false
-	hunterSalv = hunterSalv and true or false
+	-- the saved switches of the three buttons (UI:ToggleMode) apply to every run
+	local sw = NS.opts or {}
+	noSalvHeals = (noSalvHeals or sw.noSalvHeals) and true or false
+	hunterSalv = (hunterSalv or sw.hunterSalv) and true or false
+	meleeKings = (meleeKings or sw.meleeKings) and true or false
 
 	if debugMode then wipe(debugLog) end
 

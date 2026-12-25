@@ -347,11 +347,11 @@ local function buildMenu()
 		{text = "Actions", isTitle = true, notCheckable = 1},
 		{text = "PvP assign (Salvation last)", notCheckable = 1,
 		 func = function() if NS.opts.enabled then NS.Assigner:Run(true) else PallyPower:AutoAssign() end end},
-		{text = "No Salvation Heals assign (healers: Kings + Wisdom)", notCheckable = 1,
+		{text = "Switch: No Salvation Heals (healers: Kings + Wisdom)", notCheckable = 1,
 		 func = function() UI:RunNoSalvHeals() end},
-		{text = "Hunters: Salvation assign (Salvation, Kings, Might)", notCheckable = 1,
+		{text = "Switch: Hunters: Salvation (Salvation, Kings, Might)", notCheckable = 1,
 		 func = function() UI:RunHunterSalv() end},
-		{text = "Melee: Kings assign (1-2 paladins: Kings instead of Might)", notCheckable = 1,
+		{text = "Switch: Melee: Kings (1-2 paladins: Kings instead of Might)", notCheckable = 1,
 		 func = function() UI:RunMeleeKings() end},
 		{text = "Rescan specs", notCheckable = 1, func = function() UI:Rescan() end},
 		{text = "Announce blessings to chat", notCheckable = 1, func = function() NS.Report:Announce() end},
@@ -498,113 +498,99 @@ local function onEnter(self)
 	GameTooltip:Show()
 end
 
--- Smart-Assign in "No Salvation Heals" mode (see Rules.noSalvHealsMode). Shift adds the
--- PvP rule, same as on the main button.
-function UI:RunNoSalvHeals()
-	if InCombatLockdown() then return end
-	if not NS.opts.enabled then
-		NS.Print("Smart mode is off; enable it to use No Salvation Heals assign.")
-		return
+-- Three switches of Smart-Assign, each a button on the blessings frame. A click
+-- flips the switch, the button shows the state it is in, and Smart-Assign runs
+-- again with it. The switches are saved (NS.opts) and every later Smart-Assign,
+-- from the main button too, follows them (see Assigner:Run).
+--   noSalvHeals: healers never get Salvation   (Rules.noSalvHealsMode)
+--   hunterSalv:  hunters get Salvation first   (Rules.hunterSalvMode)
+--   meleeKings:  melee get Kings for Might with one or two paladins (Rules.meleeKingsMode)
+local MODES = {
+	{key = "noSalvHeals", name = "PallyPowerSmartNoSalvHealsBtn", on = "No Salvation Heals", off = "Salvation Heals",
+	 title = "Healers and Salvation",
+	 lines = {"On: healers never get Salvation. With two paladins they get Kings + Wisdom instead of Kings + Salvation.",
+	          "Off: healers get Salvation by their priority list."}},
+	{key = "hunterSalv", name = "PallyPowerSmartHunterSalvBtn", on = "Hunters: Salvation", off = "Hunters: no Salvation",
+	 title = "Hunters and Salvation",
+	 lines = {"On: hunters get Salvation first, then Kings, then Might.",
+	          "Off: hunters follow their priority list."}},
+	{key = "meleeKings", name = "PallyPowerSmartMeleeKingsBtn", on = "Melee: Kings", off = "No Melee Kings",
+	 title = "Melee and Kings",
+	 lines = {"On: with one or two paladins warriors, rogues, enhancement shamans, feral druids and retribution paladins get Kings instead of Might.",
+	          "Off: melee follow their priority lists. With three paladins or more nothing changes either way."}},
+}
+
+local function updateModeButton(mode)
+	local btn = _G[mode.name]
+	if not btn then return end
+	local on = NS.opts and NS.opts[mode.key]
+	btn:SetText(on and mode.on or mode.off)
+	local fs = btn:GetFontString()
+	if fs then
+		if on then fs:SetTextColor(0.3, 1, 0.3) else fs:SetTextColor(0.7, 0.7, 0.7) end
 	end
-	NS.Assigner:Run(IsShiftKeyDown(), true)
 end
 
--- Separate button on the blessings frame, in the free gap between the Info
--- toggle and PallyPower's own bottom-row buttons.
-function UI:CreateNoSalvHealsButton()
+function UI:ToggleMode(key)
+	if InCombatLockdown() then return end
+	for _, mode in ipairs(MODES) do
+		if mode.key == key then
+			NS.opts[key] = not NS.opts[key] and true or nil
+			updateModeButton(mode)
+			NS.Print(NS.opts[key] and mode.on or mode.off)
+			if NS.opts.enabled then
+				NS.Assigner:Run(false)
+			else
+				NS.Print("Smart mode is off; the switch is saved and will apply once it is on.")
+			end
+			return
+		end
+	end
+end
+
+function UI:RunNoSalvHeals() self:ToggleMode("noSalvHeals") end
+function UI:RunHunterSalv() self:ToggleMode("hunterSalv") end
+function UI:RunMeleeKings() self:ToggleMode("meleeKings") end
+
+-- The buttons stand in a column: the first in the free gap between the Info
+-- toggle and PallyPower's own bottom-row buttons, the others above it; the
+-- blessings frame grows by a row for each extra one (PallyPower.extraBottomHeight).
+function UI:CreateModeButtons()
 	local pp = PallyPowerBlessingsFrame
-	if not pp or _G["PallyPowerSmartNoSalvHealsBtn"] then return end
-	local btn = CreateFrame("Button", "PallyPowerSmartNoSalvHealsBtn", pp, "GameMenuButtonTemplate")
-	btn:SetWidth(140)
-	btn:SetHeight(20)
-	btn:SetText("No Salvation Heals")
-	btn:SetNormalFontObject("GameFontNormalSmall")
-	btn:SetHighlightFontObject("GameFontHighlightSmall")
-	btn:SetPoint("BOTTOMLEFT", pp, "BOTTOMLEFT", 227, 7)
-	btn:SetScript("OnClick", function() UI:RunNoSalvHeals() end)
-	btn:SetScript("OnEnter", function(self)
-		if PallyPower.opt and not PallyPower.opt.ShowTooltips then return end
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText("Smart-Assign: No Salvation Heals", 1, 1, 1)
-		GameTooltip:AddLine("Same as Smart-Assign, but healers never get Salvation.", nil, nil, nil, true)
-		GameTooltip:AddLine("With two paladins: healers get Kings + Wisdom instead of Kings + Salvation.", 0.9, 0.8, 0.4, true)
-		GameTooltip:AddLine("Shift: PvP mode", 0.5, 0.8, 0.5)
-		GameTooltip:Show()
-	end)
-	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
-
--- Smart-Assign in "Hunters: Salvation" mode (see Rules.hunterSalvMode). Ctrl adds the
--- No Salvation Heals rule, so both modes can be used in one run.
-function UI:RunHunterSalv()
-	if InCombatLockdown() then return end
-	if not NS.opts.enabled then
-		NS.Print("Smart mode is off; enable it to use Hunters: Salvation assign.")
-		return
+	if not pp then return end
+	local below
+	for i, mode in ipairs(MODES) do
+		local btn = _G[mode.name]
+		if not btn then
+			btn = CreateFrame("Button", mode.name, pp, "GameMenuButtonTemplate")
+			btn:SetWidth(140)
+			btn:SetHeight(20)
+			btn:SetNormalFontObject("GameFontNormalSmall")
+			btn:SetHighlightFontObject("GameFontHighlightSmall")
+			if below then
+				btn:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 2)
+			else
+				btn:SetPoint("BOTTOMLEFT", pp, "BOTTOMLEFT", 227, 7)
+			end
+			btn:SetScript("OnClick", function() UI:ToggleMode(mode.key) end)
+			btn:SetScript("OnEnter", function(self)
+				if PallyPower.opt and not PallyPower.opt.ShowTooltips then return end
+				GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+				GameTooltip:SetText("Smart-Assign: " .. mode.title, 1, 1, 1)
+				for _, line in ipairs(mode.lines) do
+					GameTooltip:AddLine(line, nil, nil, nil, true)
+				end
+				GameTooltip:AddLine("Click: switch and assign again", 0.5, 0.8, 0.5)
+				GameTooltip:Show()
+			end)
+			btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			-- the template resets the text colour on mouse over
+			btn:HookScript("OnLeave", function() updateModeButton(mode) end)
+		end
+		updateModeButton(mode)
+		below = btn
+		PallyPower.extraBottomHeight = (i - 1) * 22
 	end
-	NS.Assigner:Run(false, IsControlKeyDown(), true)
-end
-
--- Sits right above the No Salvation Heals button; the blessings frame grows by one
--- button row (PallyPower.extraBottomHeight) so it does not cover the last paladin.
-function UI:CreateHunterSalvButton()
-	local below = _G["PallyPowerSmartNoSalvHealsBtn"]
-	if not below or _G["PallyPowerSmartHunterSalvBtn"] then return end
-	local btn = CreateFrame("Button", "PallyPowerSmartHunterSalvBtn", PallyPowerBlessingsFrame, "GameMenuButtonTemplate")
-	btn:SetWidth(140)
-	btn:SetHeight(20)
-	btn:SetText("Hunters: Salvation")
-	btn:SetNormalFontObject("GameFontNormalSmall")
-	btn:SetHighlightFontObject("GameFontHighlightSmall")
-	btn:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 2)
-	btn:SetScript("OnClick", function() UI:RunHunterSalv() end)
-	btn:SetScript("OnEnter", function(self)
-		if PallyPower.opt and not PallyPower.opt.ShowTooltips then return end
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText("Smart-Assign: Hunters with Salvation", 1, 1, 1)
-		GameTooltip:AddLine("Same as Smart-Assign, but hunters get Salvation first, then Kings, then Might.", nil, nil, nil, true)
-		GameTooltip:AddLine("One paladin: Salvation. Two: + Kings. Three: + Might.", 0.9, 0.8, 0.4, true)
-		GameTooltip:AddLine("Ctrl: also No Salvation Heals", 0.5, 0.8, 0.5)
-		GameTooltip:Show()
-	end)
-	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	PallyPower.extraBottomHeight = 22
-end
-
--- Smart-Assign in "Melee: Kings" mode (see Rules.meleeKingsMode). Ctrl adds the
--- No Salvation Heals rule, Shift adds Hunters: Salvation.
-function UI:RunMeleeKings()
-	if InCombatLockdown() then return end
-	if not NS.opts.enabled then
-		NS.Print("Smart mode is off; enable it to use Melee: Kings assign.")
-		return
-	end
-	NS.Assigner:Run(false, IsControlKeyDown(), IsShiftKeyDown(), true)
-end
-
--- Sits above the Hunters: Salvation button; the frame grows by one more row.
-function UI:CreateMeleeKingsButton()
-	local below = _G["PallyPowerSmartHunterSalvBtn"]
-	if not below or _G["PallyPowerSmartMeleeKingsBtn"] then return end
-	local btn = CreateFrame("Button", "PallyPowerSmartMeleeKingsBtn", PallyPowerBlessingsFrame, "GameMenuButtonTemplate")
-	btn:SetWidth(140)
-	btn:SetHeight(20)
-	btn:SetText("Melee: Kings")
-	btn:SetNormalFontObject("GameFontNormalSmall")
-	btn:SetHighlightFontObject("GameFontHighlightSmall")
-	btn:SetPoint("BOTTOMLEFT", below, "TOPLEFT", 0, 2)
-	btn:SetScript("OnClick", function() UI:RunMeleeKings() end)
-	btn:SetScript("OnEnter", function(self)
-		if PallyPower.opt and not PallyPower.opt.ShowTooltips then return end
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText("Smart-Assign: Kings for melee", 1, 1, 1)
-		GameTooltip:AddLine("Same as Smart-Assign, but with one or two paladins the melee damage dealers get Kings instead of Might.", nil, nil, nil, true)
-		GameTooltip:AddLine("Warriors, rogues, enhancement shamans, feral druids, retribution paladins. With three paladins or more nothing changes.", 0.9, 0.8, 0.4, true)
-		GameTooltip:AddLine("Ctrl: also No Salvation Heals  |  Shift: also Hunters: Salvation", 0.5, 0.8, 0.5)
-		GameTooltip:Show()
-	end)
-	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	PallyPower.extraBottomHeight = 44
 end
 
 function UI:Init()
@@ -613,12 +599,8 @@ function UI:Init()
 		NS.Print("Could not find PallyPower's Auto-Assign button. Use /ppsmart assign instead.")
 		return
 	end
-	local okC, errC = pcall(function() UI:CreateNoSalvHealsButton() end)
-	if not okC then NS.Print("No Salvation Heals button init failed: " .. tostring(errC)) end
-	local okHS, errHS = pcall(function() UI:CreateHunterSalvButton() end)
-	if not okHS then NS.Print("Hunters: Salvation button init failed: " .. tostring(errHS)) end
-	local okMK, errMK = pcall(function() UI:CreateMeleeKingsButton() end)
-	if not okMK then NS.Print("Melee: Kings button init failed: " .. tostring(errMK)) end
+	local okC, errC = pcall(function() UI:CreateModeButtons() end)
+	if not okC then NS.Print("Smart-Assign switch buttons init failed: " .. tostring(errC)) end
 	originalText = button:GetText()
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:SetScript("OnClick", onClick)
