@@ -754,7 +754,13 @@ end
 
 function module.main:ADDON_LOADED()
 	VMRT = _G.VMRT
-	VMRT.InviteTool = VMRT.InviteTool or {OnlyGuild=true,InvByChat=true}
+	VMRT.InviteTool = VMRT.InviteTool or {InvByChat=true,GuildOnlyOff=true}
+	-- 2.4.3: "guild only" came ticked from the first start, so a keyword from anybody outside the guild
+	-- did nothing. It is off unless the player ticks it; a setting saved by the old default is cleared once.
+	if not VMRT.InviteTool.GuildOnlyOff then
+		VMRT.InviteTool.GuildOnlyOff = true
+		VMRT.InviteTool.OnlyGuild = nil
+	end
 
 	if not VMRT.InviteTool.Ranks then
 		VMRT.InviteTool.Ranks = {}
@@ -790,6 +796,10 @@ function module.main:ADDON_LOADED()
 	module:RegisterEvents('GROUP_ROSTER_UPDATE','GUILD_ROSTER_UPDATE')
 	if VMRT.InviteTool.InvByChat then
 		module:RegisterEvents('CHAT_MSG_WHISPER','CHAT_MSG_BN_WHISPER')
+		-- the guild check reads the roster, and the client has none until it is asked for
+		if VMRT.InviteTool.OnlyGuild and IsInGuild() then
+			C_GuildInfo_GuildRoster()
+		end
 	end
 	if VMRT.InviteTool.AutoInvAccept then
 		module:RegisterEvents('PARTY_INVITE_REQUEST','GROUP_INVITE_CONFIRMATION')
