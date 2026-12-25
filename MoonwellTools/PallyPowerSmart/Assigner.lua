@@ -1103,7 +1103,44 @@ local function fixWastedGreaters(overrides, pallys, members, locked)
 					end
 				end
 				local current = PallyPower_Assignments[pally] and PallyPower_Assignments[pally][classID] or 0
-				if n == total and current ~= 0 and not (locked and locked[pally]) then
+				-- Salvation as the 30-min blessing while some members get a 10-min one from
+				-- the same paladin: turn it round when that costs no extra cast - the other
+				-- blessing for 30 minutes, Salvation for 10 on those who had it.
+				if current == 4 and n > 0 and n < total then
+					local taken = {}
+					for _, p in ipairs(pallys) do
+						if p ~= pally then
+							taken[PallyPower_Assignments[p] and PallyPower_Assignments[p][classID] or 0] = true
+						end
+					end
+					local best, bestCount = nil, 0
+					for b, c in pairs(counts) do
+						if not taken[b] and (c > bestCount or (c == bestCount and best and TIE_ORDER[b] < TIE_ORDER[best])) then
+							best, bestCount = b, c
+						end
+					end
+					if best and (total - n) <= bestCount then
+						write(pally, classID, best)
+						for i = #overrides, 1, -1 do
+							local ov = overrides[i]
+							if ov.pally == pally and ov.classID == classID and ov.blessing == best then
+								table.remove(overrides, i)
+							end
+						end
+						for _, m in ipairs(members[classID]) do
+							if not m.isPet and not covered[m.name] then
+								overrides[#overrides + 1] = {
+									pally = pally, classID = classID,
+									member = m.name, blessing = 4,
+									isTank = m.isTank,
+								}
+							end
+						end
+						fixed = fixed + 1
+						D(("  SALV-SWAP col %s: %s greater Salv->%s"):format(
+							className(classID), shortName(pally), bstr(best)))
+					end
+				elseif n == total and current ~= 0 and not (locked and locked[pally]) then
 					local taken = {}
 					for _, p in ipairs(pallys) do
 						if p ~= pally then
