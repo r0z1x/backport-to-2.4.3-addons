@@ -1248,8 +1248,19 @@ function module.options:Load()
 	end)
 end
 
+local RUm = ExRT.locale == "ruRU"
+local function GroupsMsg(ru,en)
+	print("|cffff8000Moonwell Raid Tools:|r "..(RUm and ru or en))
+end
+
 function module:ApplyGroups(list)
+	-- say why nothing moves instead of doing nothing
 	if not IsInRaid() then
+		GroupsMsg("группы можно применить только в рейде.","the groups can be applied only in a raid.")
+		return
+	end
+	if not ExRT.F.IsPlayerRLorOfficer(ExRT.SDB.charName) then
+		GroupsMsg("пересаживать игроков может только лидер рейда или помощник.","only the raid leader or an assistant can move players.")
 		return
 	end
 	local UnitsInCombat
@@ -1303,9 +1314,39 @@ function module:ApplyGroups(list)
 	module.db.groupsReady = false
 	module.db.groupWithRL = isRLfound and 0 or RLGroup
 
+	if not next(needGroup) then
+		GroupsMsg("в сетке нет ни одного игрока из рейда.","the grid has no player of the raid.")
+		module.db.needGroup = nil
+		return
+	end
+
 	if module.options.processRoster then
 		module.options.processRoster:Disable()
 	end
+
+	-- The moving goes step by step, each step waits for the roster event. If the event does not come
+	-- (the server refused a move, or nothing changed) the next step is made anyway, and after 20 s the
+	-- run is closed, so the button never stays disabled.
+	module.db.applyRun = (module.db.applyRun or 0) + 1
+	local run, left = module.db.applyRun, 10
+	local function Watch()
+		if module.db.applyRun ~= run or not module.db.needGroup then
+			return
+		end
+		left = left - 1
+		if left <= 0 then
+			module.db.needGroup = nil
+			if module.options.processRoster then
+				module.options.processRoster:Enable()
+			end
+			module:UnregisterEvents('GROUP_ROSTER_UPDATE')
+			GroupsMsg("не всех удалось пересадить, нажмите «Применить группы» ещё раз.","not everyone could be moved, press the apply button again.")
+			return
+		end
+		module:ProcessRoster()
+		C_Timer.After(2,Watch)
+	end
+	C_Timer.After(2,Watch)
 
 	module:ProcessRoster()
 end
