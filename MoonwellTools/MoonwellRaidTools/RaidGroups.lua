@@ -35,7 +35,6 @@ function module.main:ADDON_LOADED()
 
 	module:RegisterSlash()
 	module:RegisterAddonMessage()
-	module:RegisterEvents("GROUP_ROSTER_UPDATE")
 end
 
 MRT243.OnRoles = function()
@@ -67,7 +66,14 @@ local function SendRoles()
 		ExRT.F.SendExMsg("raidroles",line)
 	end
 end
-function module.main:GROUP_ROSTER_UPDATE()
+-- a frame of its own: the module's GROUP_ROSTER_UPDATE belongs to the moving of players (ProcessRoster),
+-- which registers and unregisters it around each run
+local rolesFrame = CreateFrame("Frame")
+rolesFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+rolesFrame:SetScript("OnEvent",function()
+	if not VMRT or not VMRT.RaidGroups or not VMRT.RaidGroups.Roles then
+		return
+	end
 	local now,isNew = {}
 	for i=1,GetNumGroupMembers() do
 		local name = GetRaidRosterInfo(i)
@@ -81,7 +87,7 @@ function module.main:GROUP_ROSTER_UPDATE()
 		rolesSend = true
 		C_Timer.After(5,SendRoles)
 	end
-end
+end)
 
 local GIVEN_ROLES = {TANK = true,HEALER = true,DAMAGER = true}
 local function RolesChanged()
@@ -396,9 +402,27 @@ function module.options:Load()
 		end)
 	end)
 
+	-- The grid follows the raid while it shows the raid: once a name is typed, a preset is loaded or
+	-- a list is imported, it is a plan and stays as it is until "current roster" is pressed again.
+	local function GridText()
+		local t = {}
+		for i=1,40 do
+			t[i] = module.options.edits[i]:GetText() or ""
+		end
+		return table.concat(t,"\n")
+	end
+	function self:FollowRaid()
+		if module.db.needGroup or not self.mirror or self.mirror ~= GridText() then
+			return
+		end
+		self:FillFromRoster()
+	end
+
 	self.updateRoster = ELib:Button(self,L.RaidGroupsCurrentRoster):Size(ExRT.isClassic and not ExRT.isCata and 250 or 155,20):Point("TOPLEFT",10,-565):OnClick(function() 
 		module.options:ResetCurrentSave()
-	
+		module.options:FillFromRoster()
+	end)
+	function self:FillFromRoster()
 		local roster = {}
 		for i=1,8 do roster[i] = {} end
 		local secretlock = false
@@ -424,8 +448,10 @@ function module.options:Load()
 			end
 		end
 
+		module.options.mirror = GridText()
+		module.options:UpdateTextColors()
 		module.options:UpdateNotInList()
-	end) 
+	end
 
 	self.splitRoster = ELib:Button(self,L.RaidGroupsSplitRoster):Size(135,20):Point("LEFT",self.updateRoster,"RIGHT",5,0):Shown(not ExRT.isClassic or ExRT.isCata):OnClick(function() 
 		module.options:SplitRoster()
@@ -1204,6 +1230,7 @@ function module.options:Load()
 	self.updateRoster:Click()
 
 	function self:OnShow()
+		module.options:FollowRaid()
 		module.options:UpdateTextColors()
 		module.options:UpdateNotInList()
 	end
@@ -1215,6 +1242,7 @@ function module.options:Load()
 		if not self:IsVisible() then
 			return
 		end
+		module.options:FollowRaid()
 		module.options:UpdateTextColors()
 		module.options:UpdateNotInList()
 	end)
