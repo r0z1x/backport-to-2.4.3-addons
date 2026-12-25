@@ -2784,12 +2784,14 @@ end
 
 local function AfterCombatResetFunction(isArena)
 	if MRT243 and not isArena then
-		-- the server ends a raid boss fight, kill or wipe, with every cooldown of up to an hour back (the Hearthstone
-		-- and the trade skills of a day keep theirs, none of them is on the list); a pet's own cooldowns stay
+		-- the server ends a raid boss fight, kill or wipe, with every cooldown of up to 15 min back, as the arena entry:
+		-- by the base cooldown of the spell, whatever a talent takes off; a pet's own cooldowns stay
 		for i=1,#_C do
 			local unitSpellData = _C[i]
-			if unitSpellData.cd > 0 and unitSpellData.cd <= 3600 and not _db.spell_isPetAbility[unitSpellData.db[1]] then
-				unitSpellData.lastUse = 0
+			local base = unitSpellData.db[4] and unitSpellData.db[4][2] or unitSpellData.cd
+			if unitSpellData.cd > 0 and base <= 900 and not _db.spell_isPetAbility[unitSpellData.db[1]] then
+				-- not 0: GetTime() counts from the start of the computer, so in its first hour 0 + cd is still ahead
+				unitSpellData.lastUse = -unitSpellData.cd
 				unitSpellData.charge = nil
 				if unitSpellData.bar and unitSpellData.bar.data == unitSpellData then
 					unitSpellData.bar:UpdateStatus()
@@ -3727,7 +3729,7 @@ local lineFuncs = {
 		end
 	end,
 	ResetCD = function(line,delayUpdate)
-		line.lastUse = 0
+		line.lastUse = -(line.cd or 0)		-- not 0: GetTime() may be less than the cooldown
 		if line.charge then
 			line.charge = 0
 		end
