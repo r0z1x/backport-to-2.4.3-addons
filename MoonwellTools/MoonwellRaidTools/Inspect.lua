@@ -292,7 +292,44 @@ local function InspectNext()
 	end
 end
 
+-- 2.4.3: the list holds the player's group and nobody else. A target or a unit under the mouse used to
+-- get in through its inventory event or an inspect made by another addon.
+local function GroupNames()
+	local names = {}
+	local me = UnitName("player")
+	if me then
+		names[me] = true
+	end
+	for j=1,GetNumGroupMembers() or 0 do
+		local name = GetRaidRosterInfo(j)
+		if name then
+			names[name] = true
+		end
+	end
+	return names
+end
+local function InGroup(name)
+	if not name then
+		return false
+	end
+	return GroupNames()[DelUnitNameServer(name)] or false
+end
+local function DropStrangers()
+	local names = GroupNames()
+	for name in pairs(module.db.inspectDB) do
+		if not names[DelUnitNameServer(name)] then
+			module.db.inspectDB[name] = nil
+		end
+	end
+	for name in pairs(module.db.inspectQuery) do
+		if not names[DelUnitNameServer(name)] then
+			module.db.inspectQuery[name] = nil
+		end
+	end
+end
+
 local function InspectQueue()
+	DropStrangers()
 	if RaidInCombat() then	--Temp fix for 'Unknown unit' or 'Out of Range' errors
 		return
 	end
@@ -308,7 +345,26 @@ local function InspectQueue()
 	end
 end
 
+-- every 5 minutes the group is looked at again: a change of talents gives no event, and a member
+-- who was out of reach the first time may be near now
+C_Timer.NewTicker(300,function()
+	if RaidInCombat() or InCombatLockdown() then
+		return
+	end
+	local me = UnitName("player")
+	local now = GetTime()
+	for name in pairs(GroupNames()) do
+		if name ~= me then
+			module.db.inspectQuery[name] = now
+			module.db.inspectNotItemsOnly[name] = true
+		end
+	end
+end)
+
 function module:AddToQueue(name) 
+	if not InGroup(name) then
+		return
+	end
 	if not module.db.inspectQuery[name] then
 		lastCheckNext[name] = nil
 		module.db.inspectQuery[name] = GetTime()
@@ -689,6 +745,7 @@ end
 -- 2.4.3: the client does not inspect its own character, so the player's own row had no data.
 -- His items are read straight from his own slots.
 function module:InspectSelf()
+	DropStrangers()	-- the page calls this before every redraw
 	local name = UnitName("player")
 	if not name or InCombatLockdown() then
 		return
@@ -946,6 +1003,9 @@ do
 		if name then
 			if realm and realm ~= "" then name = name..(ExRT.isFE and " " or "-")..realm end
 			local inspectedName = name
+			if not InGroup(name) then
+				return
+			end
 			if UnitName("target") == DelUnitNameServer(name) then 
 				inspectedName = "target"
 			elseif not UnitName(name) then
@@ -1421,7 +1481,7 @@ end
 function module.main:UNIT_INVENTORY_CHANGED(arg)
 	if arg=='player' then return end
 	local name = UnitCombatlogname(arg or "?")
-	if name and name ~= ExRT.SDB.charName then
+	if name and name ~= ExRT.SDB.charName and InGroup(name) then
 		module.db.inspectItemsOnly[name] = true
 		module.db.inspectQuery[name] = GetTime()
 	end
