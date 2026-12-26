@@ -2784,6 +2784,7 @@ end
 
 local function AfterCombatResetFunction(isArena)
 	if MRT243 and not isArena then
+		_db.lastCombatReset = GetTime()
 		-- the server ends a raid boss fight, kill or wipe, with every cooldown of up to 15 min back, as the arena entry:
 		-- by the base cooldown of the spell, whatever a talent takes off; a pet's own cooldowns stay
 		for i=1,#_C do
@@ -4068,6 +4069,12 @@ local function UpdateRoster()
 						cdsNav_set(line.fullName,line.db[l][1],line)
 					end 
 				end
+				-- one cooldown under two names: the list shows that of the player's own faction, and a raid of both
+				-- factions has shamans who cast the other one
+				local twin = MRT243 and (line.db[1] == 2825 and 32182 or line.db[1] == 32182 and 2825)
+				if twin then
+					_db.cdsNavData[line.fullName][GetSpellName(twin) or twin] = line		-- the list is kept by names
+				end
 				if pluginFunc then
 					pluginFunc(line)
 				end
@@ -4316,6 +4323,89 @@ do
 		_db.historyUsage[#_db.historyUsage + 1] = {time(),data.db[uSpecID][1],fullName,GetEncounterTime()}
 	end
 	module.CLEUstartCD = CLEUstartCD
+end
+
+-- Bloodlust/Heroism without a cast line: a shaman too far away sends no combat log, but the buffs of group members come at
+-- any distance. The aura of 2.4.3 does not name its caster; it covers only his party, so the caster is the one shaman of
+-- that party whose Bloodlust is ready. Two such shamans - no guess.
+if MRT243 then
+	local WINDOW = 45		-- the buff lasts 40 s: one buff is counted once
+	local BL, HERO = GetSpellInfo(2825), GetSpellInfo(32182)
+	local had = {}			-- [name] = the buff was up at the last look
+	local pending = {}		-- [party] = when to decide: the cast line may still come
+
+	local function HasBuff(unit)
+		for i=1,40 do
+			local name = UnitBuff(unit,i)
+			if not name then
+				return false
+			elseif name == BL or name == HERO then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function Check()
+		local raid, party = GetNumRaidMembers(), GetNumPartyMembers()
+		if not module.frame or not VMRT or not VMRT.ExCD2 or not VMRT.ExCD2.enabled or _db.testMode or (raid == 0 and party == 0) then
+			wipe(had)
+			wipe(pending)
+			return
+		end
+		local now = GetTime()
+		local shamans, seen = {}, {}
+		for i=1,(raid > 0 and raid or party + 1) do
+			local unit, group
+			if raid > 0 then
+				unit, group = "raid"..i, select(3,GetRaidRosterInfo(i))
+			else
+				unit, group = i == 1 and "player" or "party"..(i-1), 1
+			end
+			local name = UnitCombatlogname(unit)
+			local _, class = UnitClass(unit)
+			if name and group and class == "SHAMAN" then
+				shamans[group] = shamans[group] or {}
+				tinsert(shamans[group],name)
+				local up = HasBuff(unit)
+				-- only a buff that came up before our eyes, not one found on a player who has just joined
+				if up and had[name] == false and not pending[group] then
+					pending[group] = now + 1
+				end
+				seen[name] = up
+			end
+		end
+		had = seen
+
+		for group,decideAt in pairs(pending) do
+			if now >= decideAt then
+				pending[group] = nil
+				local ready, count = nil, 0
+				local known = now - (_db.lastCombatReset or -WINDOW) < WINDOW
+				for _,name in ipairs(shamans[group] or {}) do
+					local line = _db.cdsNav[name][BL]
+					if line and line.lastUse > 0 and now - line.lastUse < WINDOW then
+						known = true		-- the cast line has named the caster
+					elseif line and line.lastUse + line.cd <= now then
+						ready = line
+						count = count + 1
+					end
+				end
+				if count == 1 and not known then
+					CLEUstartCD(ready)
+				end
+			end
+		end
+	end
+
+	local frame, wait = CreateFrame("Frame"), 0
+	frame:SetScript("OnUpdate",function(_,elapsed)
+		wait = wait - elapsed
+		if wait <= 0 then
+			wait = 0.3
+			Check()
+		end
+	end)
 end
 
 do
