@@ -515,8 +515,8 @@ function SingleTarget:UpdateBar(guid, threat)
 end
 
 
--- Tank view: while the target is attacking you, every group member is measured
--- against the threat at which the server would turn the mob to them. The server
+-- Pull limits: every group member is measured against the threat at which the
+-- server would turn the mob from the one it attacks now to them. The server
 -- rule (ThreatManager::selectNextVictim): above 110% of the victim's threat for
 -- an attacker in melee range of the mob, above 130% for everyone else.
 local MELEE_PULL, RANGED_PULL = 1.1, 1.3
@@ -557,9 +557,12 @@ local function rosterUnit(guid)
 end
 
 -- The client cannot measure how far a group member is from the mob. Melee are
--- those who swing at it, melee classes and forms, and anyone standing next to
--- you, since you are tanking it. Pets and unknown units get the lower limit.
+-- those who swing at it, melee classes and forms, and, while you are tanking it,
+-- anyone standing next to you. Pets and unknown units get the lower limit.
 local function pullLimit(guid)
+	if guid == playerGUID then
+		return Threat:UnitInMeleeRange(hostileUnit) and MELEE_PULL or RANGED_PULL
+	end
 	local swing = lastSwing[guid]
 	if swing and GetTime() - swing < SWING_MEMORY then return MELEE_PULL end
 	local unit = rosterUnit(guid)
@@ -567,7 +570,7 @@ local function pullLimit(guid)
 	local _, class = UnitClass(unit)
 	if class == "WARRIOR" or class == "ROGUE" then return MELEE_PULL end
 	if class == "DRUID" and UnitPowerType(unit) ~= 0 then return MELEE_PULL end
-	if CheckInteractDistance(unit, 3) then return MELEE_PULL end
+	if aggroGUID == playerGUID and CheckInteractDistance(unit, 3) then return MELEE_PULL end
 	return RANGED_PULL
 end
 
@@ -586,8 +589,9 @@ function SingleTarget:COMBAT_LOG_EVENT_UNFILTERED(event, timestamp, eventtype, s
 	end
 end
 
-local function isTanking()
-	return hostileUnit and aggroGUID and aggroGUID == playerGUID
+-- somebody of the group (you or another) holds the mob
+local function hasVictim()
+	return hostileUnit and aggroGUID and aggroThreat and aggroThreat > 0
 end
 
 -- show (limit is a number) or put away (limit is nil) one "pull aggro" line
@@ -627,10 +631,10 @@ function SingleTarget:ArrangeBars()
 		end
 	end
 	
-	-- show aggro indicator bars: both limits while you tank, otherwise your own one
-	local tanking = isTanking()
+	-- show aggro indicator bars: both limits, or your own one while the mob attacks nobody
+	local victim = hasVictim()
 	if aggroThreat and aggroThreat > 0 and ShowAggroBar and hostileUnit then
-		if tanking then
+		if victim then
 			self:SetAggroLine("AGGRO", L["Melee pull"], MELEE_PULL)
 			self:SetAggroLine("AGGRO_RANGED", L["Ranged pull"], RANGED_PULL)
 		else
@@ -703,7 +707,7 @@ function SingleTarget:ArrangeBars()
 			local visPct = value / aggroThreat
 			
 			-- update threat labels
-			if tanking and bar.guid ~= playerGUID and bar.guid ~= "AGGRO" and bar.guid ~= "AGGRO_RANGED" then
+			if victim and bar.guid ~= aggroGUID and bar.guid ~= "AGGRO" and bar.guid ~= "AGGRO_RANGED" then
 				-- threat against this player's own limit: "95/110", or what is left to it: "-15%"
 				local limit = pullLimit(bar.guid)
 				local color = limitColor(visPct / limit)
