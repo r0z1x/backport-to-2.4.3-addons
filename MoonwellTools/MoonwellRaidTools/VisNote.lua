@@ -20,16 +20,23 @@ function module.options:Load()
 	local special_counter = 0
 	local update_tmr = 0
 	local isLiveSession = false
+	local edited	-- something already sent was changed: a live session sends the whole note, not only the new
 	self:SetScript("OnUpdate",function(self,elapsed)
 		update_tmr = update_tmr + elapsed
 		if update_tmr > 1 then
 			update_tmr = 0
 			if special_counter > 0 then
+				-- still being pulled or typed: kept, but sent only when it is done
+				if edited and isLiveSession and (IsMouseButtonDown("LeftButton") or module.options.selText:HasFocus()) then
+					module.options:SaveData()
+					return
+				end
 				special_counter = 0
 				module.options:SaveData()
 				if isLiveSession then
-					module.options:GenerateString(true)
+					module.options:GenerateString(not edited)
 				end
+				edited = nil
 			end
 		end
 	end)
@@ -276,7 +283,7 @@ function module.options:Load()
 	self.main = ELib:ScrollFrame(self):Size(790,535):Point("TOP",0,-81):Height(535)
 	self.main.C:SetWidth(790-2)
 	self.main.C:EnableMouse(true)
-	self.hint = ELib:Text(self.main.C,ExRT.locale == "ruRU" and "Как рисовать\n\n1. Выберите карту: кнопка «Выбрать карту» справа вверху.\n2. Выберите инструмент слева вверху: кисть, метка, текст, линия, круг, перемещение.\n3. Зажмите левую кнопку мыши и ведите по этому полю.\nТекст: щелкните по карте, напишите, Enter. Колесо над текстом - размер.\n\nПравая кнопка - удалить объект под курсором. Колесо - масштаб.\nУвеличенную карту двигайте зажатой правой кнопкой или колесом.\n«Отправить» показывает заметку рейду." or "How to draw\n\n1. Choose a map: the [Select Map] button at the top right.\n2. Choose a tool at the top left: brush, icon, text, line, circle, move.\n3. Hold the left mouse button and move over this field.\nText: click the map, type, Enter. The wheel over a text - its size.\n\nRight button - remove the object under the cursor. Wheel - scale.\nHold the right button or the wheel and pull to move the enlarged map.\n[Send] shows the note to the raid.",14):Size(700,300):Point("CENTER",self.main.C,"CENTER",0,0):Center():Middle():Color(.75,.75,.75)
+	self.hint = ELib:Text(self.main.C,ExRT.locale == "ruRU" and "Как рисовать\n\n1. Выберите карту: кнопка «Выбрать карту» справа вверху.\n2. Выберите инструмент слева вверху: кисть, метка, текст, линия, круг, перемещение.\n3. Зажмите левую кнопку мыши и ведите по этому полю.\nТекст: щелкните по карте, напишите, Enter. Колесо над текстом - размер.\nИзменить готовое: инструмент перемещения, щелчок по объекту.\n\nПравая кнопка - удалить объект под курсором. Колесо - масштаб.\nУвеличенную карту двигайте зажатой правой кнопкой или колесом.\n«Отправить» показывает заметку рейду." or "How to draw\n\n1. Choose a map: the [Select Map] button at the top right.\n2. Choose a tool at the top left: brush, icon, text, line, circle, move.\n3. Hold the left mouse button and move over this field.\nText: click the map, type, Enter. The wheel over a text - its size.\nTo change what is drawn: the move tool, a click on the object.\n\nRight button - remove the object under the cursor. Wheel - scale.\nHold the right button or the wheel and pull to move the enlarged map.\n[Send] shows the note to the raid.",14):Size(700,300):Point("CENTER",self.main.C,"CENTER",0,0):Center():Middle():Color(.75,.75,.75)
 	function self:UpdateHint()
 		self.hint:SetShown((not curr_map or curr_map == 1) and #dots_pos_X == 0 and #icon_pos_X == 0 and #text_pos_X == 0 and #object_pos_X == 0 and #image_pos_X == 0)
 	end
@@ -350,6 +357,9 @@ function module.options:Load()
 		end
 
 		self.textAddData:SetShown(data.text)
+		if self.SelectGroup then
+			self:SelectGroup(nil)
+		end
 		if self.UpdateBossSelector then
 			self:UpdateBossSelector()
 		end
@@ -742,7 +752,7 @@ function module.options:Load()
 		objects_line = isRU and "Линия: тянуть от начала до конца" or "Line: pull from its start to its end",
 		objects_rectangle = isRU and "Прямоугольник" or "Rectangle",
 		objects_image = isRU and "Картинка: портрет босса выбранной карты или путь к файлу" or "Image: the portrait of the boss of the chosen map, or the path of a file",
-		move = isRU and "Перемещать нарисованное, а за пустое место - саму карту" or "Move what is drawn, or the map itself by an empty place",
+		move = isRU and "Перемещать нарисованное, а за пустое место - саму карту.\nЩелчок выделяет объект: размер, толщина, текст. Двойной щелчок по тексту - правка на месте" or "Move what is drawn, or the map itself by an empty place.\nA click selects an object: its size, thickness, text. A double click on a text edits it in place",
 	}) do
 		self["tool_select_"..name]:Tooltip(text)
 	end
@@ -2132,11 +2142,13 @@ function module.options:Load()
 		for o,_ in pairs(objects) do
 			if o.g == curr_group then
 				o:Hide()
+				o.g = nil	-- a hidden one left with the group would be moved instead of the shown
 			end
 		end
 		for l,_ in pairs(lines) do
 			if l.g == curr_group then
 				l:Hide()
+				l.g = nil
 			end
 		end
 		local size
@@ -2313,6 +2325,23 @@ function module.options:Load()
 		dot_size = b
 		curr_color = c
 		curr_trans = d
+	end
+
+	-- an object drawn again by its data, at other points if they are given
+	local function RedrawObject(i,x,y,x2,y2)
+		local a,b,c,d,e = curr_object,dot_size,curr_color,curr_trans,curr_group
+		local t,size,data1 = object_TYPE[i],object_SIZE[i],object_DATA1[i]
+		x,y = x or object_pos_X[i],y or object_pos_Y[i]
+		curr_object,curr_color,curr_group = t,object_COLOR[i],object_GROUP[i]
+		dot_size = t == 1 and data1 or size
+		curr_trans = t == 4 and size or data1
+		if t == 1 or t == 2 then
+			x2,y2 = x+size/2,y+size/2
+		else
+			x2,y2 = x2 or data1,y2 or object_DATA2[i]
+		end
+		ProcessObject(x,y,x2,y2)
+		curr_object,dot_size,curr_color,curr_trans,curr_group = a,b,c,d,e
 	end
 
 	---------------------
@@ -2709,6 +2738,10 @@ function module.options:Load()
 				data.y2_table[ data.index ] = y2
 
 				local a_data = data
+				if object_TYPE[ data.index ] == 5 then	-- an arrow: its head has lines of its own
+					RedrawObject(data.index)
+					a_data = {}
+				end
 				for i=1,#a_data do
 					local obj_data = a_data[i]
 					obj_data.obj:SetStartPoint("TOPLEFT",self.main.C,x1,-y1)
@@ -3217,6 +3250,451 @@ function module.options:Load()
 		return true
 	end
 
+	-------------------------------------------
+	--- SELECTION (the move tool): text, size -
+	-------------------------------------------
+	-- A click of the move tool selects what is under the cursor: a frame with a handle that is pulled to resize,
+	-- the size slider and, for a text, its field above the map. What is selected is kept by its group: indexes move
+	-- when something is removed. The frame leaves by itself when the group is gone (removed, another note loaded)
+	local MapPointClicked,MapPointReleased,EditTextAt,ResizeSelected,SetTextByGroup,TextUnderCursor
+	do
+		local isRU = ExRT.locale == "ruRU"
+		local selected		-- the group
+		local base,baseK	-- what was selected before the wheel or the handle, and how many times larger it is now
+		local drag,filling
+		local lastClick,lastGroup,nextGroup = 0
+		local ORDER = {
+			{"T",text_GROUP},{"O",object_GROUP},{"D",dots_GROUP},{"I",icon_GROUP},{"G",image_GROUP},
+		}
+		local function round(n) return floor(n + 0.5) end
+		local function clamp(n,a,b) return max(a,min(b,n)) end
+		local function MarkEdited()
+			edited = true
+			special_counter = special_counter + 1
+		end
+
+		local function Find(group)
+			if not group then return end
+			for _,t in ipairs(ORDER) do
+				for i=#t[2],1,-1 do
+					if t[2][i] == group then
+						return t[1],i
+					end
+				end
+			end
+		end
+		local function IsLine(i)
+			local t = object_TYPE[i]
+			return t == 3 or t == 5 or t == 6
+		end
+
+		local function Bounds(kind,i)
+			if kind == "T" then
+				local w,h = text_OBJ[i]:GetStringWidth() / 2 + 3,text_SIZE[i] / 2 + 3
+				return text_pos_X[i]-w,text_pos_Y[i]-h,text_pos_X[i]+w,text_pos_Y[i]+h
+			elseif kind == "I" then
+				local r = icon_SIZE[i] / 2
+				return icon_pos_X[i]-r,icon_pos_Y[i]-r,icon_pos_X[i]+r,icon_pos_Y[i]+r
+			elseif kind == "G" then
+				return min(image_pos_X[i],image_pos_X2[i]),min(image_pos_Y[i],image_pos_Y2[i]),max(image_pos_X[i],image_pos_X2[i]),max(image_pos_Y[i],image_pos_Y2[i])
+			elseif kind == "D" then
+				local x1,y1,x2,y2
+				for j=1,#dots_pos_X do
+					if dots_GROUP[j] == dots_GROUP[i] then
+						local x,y,r = dots_pos_X[j],dots_pos_Y[j],dots_SIZE[j] / 2
+						x1,y1 = min(x1 or x-r,x-r),min(y1 or y-r,y-r)
+						x2,y2 = max(x2 or x+r,x+r),max(y2 or y+r,y+r)
+					end
+				end
+				return x1,y1,x2,y2
+			end
+			local x,y = object_pos_X[i],object_pos_Y[i]
+			if object_TYPE[i] == 1 or object_TYPE[i] == 2 then
+				local r = object_TYPE[i] == 1 and object_SIZE[i] + object_DATA1[i] / 2 or object_SIZE[i] / 2
+				return x-r,y-r,x+r,y+r
+			end
+			local x2,y2 = object_DATA1[i],object_DATA2[i]
+			local r = IsLine(i) and object_SIZE[i] / 2 or 0
+			return min(x,x2)-r,min(y,y2)-r,max(x,x2)+r,max(y,y2)+r
+		end
+
+		local function RedrawImage(i,x1,y1,x2,y2)
+			local a,b,c = curr_group,curr_imgpath,curr_trans
+			curr_group,curr_imgpath,curr_trans = image_GROUP[i],image_path[i],image_alpha[i]
+			ProcessImage(round(x1),round(y1),round(x2),round(y2))
+			curr_group,curr_imgpath,curr_trans = a,b,c
+		end
+		-- the corner at the right bottom goes to x,y; a mirrored image stays mirrored
+		local function SetCorner(kind,i,b,x,y)
+			x,y = clamp(x,b.x1+10,800),clamp(y,b.y1+10,550)
+			if kind == "O" then
+				RedrawObject(i,b.x1,b.y1,round(x),round(y))
+				return
+			end
+			if IsShiftKeyDown() or type(image_path[i]) == "string" and image_path[i]:find("\\media\\boss_") then
+				local s = max(x-b.x1,y-b.y1)
+				x,y = b.x1+s,b.y1+s
+			end
+			RedrawImage(i,b.revX and x or b.x1,b.revY and y or b.y1,b.revX and b.x1 or x,b.revY and b.y1 or y)
+		end
+
+		local function Snapshot(kind,i)
+			local b = {}
+			b.x1,b.y1,b.x2,b.y2 = Bounds(kind,i)
+			b.cx,b.cy = (b.x1 + b.x2) / 2,(b.y1 + b.y2) / 2
+			if kind == "T" then
+				b.size = text_SIZE[i]
+			elseif kind == "I" then
+				b.size = icon_SIZE[i]
+			elseif kind == "O" then
+				b.size = object_SIZE[i]
+			elseif kind == "G" then
+				b.revX,b.revY = image_pos_X2[i] < image_pos_X[i],image_pos_Y2[i] < image_pos_Y[i]
+			elseif kind == "D" then
+				b.size = dots_SIZE[i]
+				for j=1,#dots_pos_X do
+					if dots_GROUP[j] == dots_GROUP[i] then
+						b[#b+1] = {j,dots_pos_X[j],dots_pos_Y[j]}
+					end
+				end
+			end
+			return b
+		end
+
+		local function SetSize(kind,i,size)
+			if kind == "T" then
+				size = clamp(round(size),8,64)
+				text_SIZE[i] = size
+				text_OBJ[i]:SetFont(text_OBJ[i]:GetFont(),size,"OUTLINE")
+			elseif kind == "I" then
+				size = clamp(round(size),12,400)
+				icon_SIZE[i] = size
+				icon_OBJ[i]:SetSize(size,size)
+			elseif kind == "D" then
+				size = clamp(round(size),3,36)
+				for j=1,#dots_pos_X do
+					if dots_GROUP[j] == dots_GROUP[i] then
+						dots_SIZE[j] = size
+						dots_OBJ[j]:SetSize(size,size)
+					end
+				end
+			elseif kind == "O" then
+				if IsLine(i) then
+					object_SIZE[i] = clamp(round(size),3,36)
+				else
+					object_SIZE[i] = clamp(round(size),20,object_TYPE[i] == 1 and 300 or 600)
+				end
+				RedrawObject(i)
+			end
+		end
+
+		-- k times the size it had in the snapshot, about its centre; returns the k that was possible
+		local function Scale(kind,i,b,k)
+			if kind == "G" or kind == "O" and object_TYPE[i] == 4 then
+				local w,h = b.x2 - b.x1,b.y2 - b.y1
+				k = clamp(k,min(1,10 / max(1,min(w,h))),max(1,800 / max(w,h)))
+				w,h = w * k / 2,h * k / 2
+				local x1,y1,x2,y2 = b.cx-w,b.cy-h,b.cx+w,b.cy+h
+				if kind == "O" then
+					RedrawObject(i,round(max(0,x1)),round(max(0,y1)),round(min(800,x2)),round(min(550,y2)))
+				else
+					RedrawImage(i,b.revX and x2 or x1,b.revY and y2 or y1,b.revX and x1 or x2,b.revY and y1 or y2)
+				end
+				return k
+			elseif kind == "D" then
+				-- a point beyond the map would be lost when the note is loaded
+				local W,H = self.main:GetWidth(),self.main:GetHeight()
+				local kMax = 36 / b.size
+				for j=1,#b do
+					local dx,dy = b[j][2] - b.cx,b[j][3] - b.cy
+					if dx ~= 0 then kMax = min(kMax,(dx < 0 and b.cx or W - b.cx) / abs(dx)) end
+					if dy ~= 0 then kMax = min(kMax,(dy < 0 and b.cy or H - b.cy) / abs(dy)) end
+				end
+				k = clamp(k,min(1,3 / b.size),max(1,kMax))
+				for j=1,#b do
+					local n = b[j][1]
+					dots_pos_X[n] = round(b.cx + (b[j][2] - b.cx) * k)
+					dots_pos_Y[n] = round(b.cy + (b[j][3] - b.cy) * k)
+					dots_OBJ[n]:SetPoint("CENTER",self.main.C,"TOPLEFT",dots_pos_X[n],-dots_pos_Y[n])
+				end
+				SetSize(kind,i,b.size * k)
+				return k
+			end
+			local a,z = 8,64
+			if kind == "I" then
+				a,z = 12,400
+			elseif kind == "O" then
+				a,z = IsLine(i) and 3 or 20,IsLine(i) and 36 or object_TYPE[i] == 1 and 300 or 600
+			end
+			k = clamp(k,min(1,a / b.size),max(1,z / b.size))
+			SetSize(kind,i,b.size * k)
+			return k
+		end
+
+		-- above the map: a hint, or the text and the size of what is selected
+		local tip = ELib:Text(self,isRU and "Щелкните по объекту, чтобы выделить его: потом меняйте размер за желтый угол или колесом, а текст - в поле, которое появится здесь. Еще щелчок по тому же месту - объект под ним." or "Click an object to select it: then pull its yellow corner or turn the wheel for the size, and edit a text in the field that appears here. One more click at the same place takes the object below.",11):Size(420,48):Point("TOPLEFT",170,-30):Left():Middle():Color(.75,.75,.75)
+		local slider = ELib:Slider(self,L.VisualNoteSize):Size(100):Point("TOPLEFT",170,-50):Range(8,64)
+		local field = ELib:Edit(self):Size(290,20):Point("TOPLEFT",300,-50):TopText(isRU and "Текст" or "Text")
+		field:SetMaxBytes(100)
+		slider:Hide()
+		field:Hide()
+		self.selTip,self.selSize,self.selText = tip,slider,field
+
+		-- the slider: the size of a text, an icon or a filled circle, the thickness of what is drawn by a line
+		local function SliderValue(kind,i)
+			if kind == "T" then
+				return text_SIZE[i],8,64
+			elseif kind == "I" then
+				return icon_SIZE[i],12,400
+			elseif kind == "D" then
+				return dots_SIZE[i],3,36,true
+			elseif kind == "O" and object_TYPE[i] == 1 then
+				return object_DATA1[i],3,36,true
+			elseif kind == "O" and object_TYPE[i] == 2 then
+				return object_SIZE[i],20,600
+			elseif kind == "O" and IsLine(i) then
+				return object_SIZE[i],3,36,true
+			end
+		end
+		local function UpdateSlider(kind,i)
+			local value,a,z,isThickness = SliderValue(kind,i)
+			slider:SetShown(value and true or false)
+			if value then
+				filling = true		-- a new range or value calls OnValueChanged
+				slider.text:SetText(isThickness and (isRU and "Толщина" or "Thickness") or L.VisualNoteSize)
+				slider:Range(a,z)
+				slider:SetTo(round(value))
+				filling = nil
+			end
+		end
+		slider:OnChange(function(slider,val)
+			if filling then return end
+			local kind,i = Find(selected)
+			if not kind then return end
+			val = round(val)
+			slider.tooltipText = val
+			slider:tooltipReload()
+			if val == round(SliderValue(kind,i) or val) then return end
+			if kind == "O" and object_TYPE[i] == 1 then
+				object_DATA1[i] = val
+				RedrawObject(i)
+			else
+				SetSize(kind,i,val)
+			end
+			base = nil
+			MarkEdited()
+		end)
+
+		function SetTextByGroup(group,text)
+			local kind,i = Find(group)
+			if kind ~= "T" or text == "" or text == text_DATA[i] then return end
+			text_DATA[i] = text
+			text_OBJ[i]:SetText(text)
+			base = nil
+			MarkEdited()
+		end
+		field:OnChange(function(field)
+			if field:HasFocus() then	-- typed, not set by the selection
+				SetTextByGroup(selected,field:GetText())
+			end
+		end)
+		field:SetScript("OnEnterPressed",function(field) field:ClearFocus() end)
+		field:OnFocus(nil,function(field)
+			local kind,i = Find(selected)
+			if kind == "T" then		-- an emptied field leaves the last text
+				field:SetText(text_DATA[i])
+			end
+		end)
+
+		-- the frame around the selected
+		local box = CreateFrame("Frame",nil,self.main.C)
+		box:SetFrameLevel(self.main.C:GetFrameLevel() + 5)
+		box:Hide()
+		ELib:Border(box,1,1,.82,0,1)
+		self.selBox = box
+
+		local function Select(group)
+			field:ClearFocus()
+			local kind,i = Find(group)
+			selected = kind and group or nil
+			base,drag = nil
+			box:SetShown(selected and true or false)
+			tip:SetShown(tool_selected == 5 and not selected)
+			field:SetShown(kind == "T")
+			if kind == "T" then
+				field:SetText(text_DATA[i])
+				field:SetCursorPosition(0)
+			end
+			if kind then
+				UpdateSlider(kind,i)
+				box:Place(kind,i)
+			else
+				slider:Hide()
+			end
+		end
+		self.SelectGroup = function(_,group) Select(group) end
+
+		local function Handle(point)
+			local h = CreateFrame("Button",nil,box)
+			h:SetFrameLevel(box:GetFrameLevel() + 5)
+			h:EnableMouse(true)
+			h.back = h:CreateTexture(nil,"BACKGROUND")
+			h.back:SetAllPoints()
+			h.back:SetColorTexture(0,0,0,1)
+			h.color = h:CreateTexture(nil,"ARTWORK")
+			h.color:SetPoint("TOPLEFT",1,-1)
+			h.color:SetPoint("BOTTOMRIGHT",-1,1)
+			h.color:SetColorTexture(1,.82,0,1)
+			h:SetScript("OnMouseDown",function(_,button)
+				local kind,i = Find(selected)
+				if button ~= "LeftButton" or not kind then return end
+				local x,y = ExRT.F.GetCursorPos(self.main.C)
+				base,baseK = Snapshot(kind,i),1
+				drag = {point = point,x = x,y = y}
+			end)
+			return h
+		end
+		local hEnd,hStart = Handle("end"),Handle("start")
+		self.selHandle,self.selHandleStart = hEnd,hStart
+
+		function box:Place(kind,i)
+			local C = self:GetParent()
+			local x1,y1,x2,y2 = Bounds(kind,i)
+			self:ClearAllPoints()
+			self:SetPoint("TOPLEFT",C,"TOPLEFT",x1,-y1)
+			self:SetWidth(max(1,x2-x1))
+			self:SetHeight(max(1,y2-y1))
+			local size = 12 / C:GetScale()		-- the same on the screen at any scale of the map
+			local isLine = kind == "O" and IsLine(i)
+			if isLine then
+				x1,y1,x2,y2 = object_pos_X[i],object_pos_Y[i],object_DATA1[i],object_DATA2[i]
+				hStart:ClearAllPoints()
+				hStart:SetPoint("CENTER",C,"TOPLEFT",x1,-y1)
+				hStart:SetSize(size,size)
+			end
+			hStart:SetShown(isLine and true or false)
+			hEnd:ClearAllPoints()
+			hEnd:SetPoint("CENTER",C,"TOPLEFT",x2,-y2)
+			hEnd:SetSize(size,size)
+		end
+
+		local function DragTo(kind,i,x,y)
+			if kind == "O" and IsLine(i) then
+				x,y = round(clamp(x,0,800)),round(clamp(y,0,550))
+				if drag.point == "start" then
+					RedrawObject(i,x,y,object_DATA1[i],object_DATA2[i])
+				else
+					RedrawObject(i,object_pos_X[i],object_pos_Y[i],x,y)
+				end
+			elseif kind == "G" or kind == "O" and object_TYPE[i] == 4 then
+				SetCorner(kind,i,base,base.x2 + x - drag.x,base.y2 + y - drag.y)
+			else
+				local dx,dy = drag.x - base.cx,drag.y - base.cy
+				local from = max(4,sqrt(dx * dx + dy * dy))
+				dx,dy = max(0,x - base.cx),max(0,y - base.cy)
+				Scale(kind,i,base,sqrt(dx * dx + dy * dy) / from)
+			end
+		end
+		box:SetScript("OnUpdate",function(box)
+			local kind,i = Find(selected)
+			if not kind or tool_selected ~= 5 or self.main.C.popup then
+				Select(nil)
+				return
+			end
+			if drag then
+				local x,y = ExRT.F.GetCursorPos(self.main.C)
+				if x ~= drag.lastX or y ~= drag.lastY then
+					if drag.lastX or x ~= drag.x or y ~= drag.y then
+						DragTo(kind,i,x,y)
+						UpdateSlider(kind,i)
+						MarkEdited()
+					end
+					drag.lastX,drag.lastY = x,y
+				end
+				if not IsMouseButtonDown("LeftButton") then
+					base,drag = nil
+				end
+			end
+			box:Place(kind,i)
+		end)
+
+		-- the wheel over the selected
+		function ResizeSelected(delta)
+			local kind,i = Find(selected)
+			if not kind or tool_selected ~= 5 then return end
+			local x,y = ExRT.F.GetCursorPos(self.main.C)
+			local x1,y1,x2,y2 = Bounds(kind,i)
+			if x < x1-3 or x > x2+3 or y < y1-3 or y > y2+3 then return end
+			if not base then
+				base,baseK = Snapshot(kind,i),1
+			end
+			baseK = Scale(kind,i,base,baseK * 1.1 ^ delta)
+			UpdateSlider(kind,i)
+			box:Place(kind,i)
+			MarkEdited()
+			return true
+		end
+
+		-- what is under the cursor, the upper first; the newer is above among the same kind
+		local function GroupsAt(frame)
+			UpdateGroupsUnderCursor(ExRT.F.GetCursorPos(frame))
+			local list,was = {},{}
+			for _,t in ipairs(ORDER) do
+				for i=#t[2],1,-1 do
+					local g = t[2][i]
+					if groupsUnderCursor[g] and not lockedGroups[g] and not was[g] then
+						was[g] = true
+						list[#list+1] = g
+					end
+				end
+			end
+			return list
+		end
+		function TextUnderCursor(frame)
+			for _,g in ipairs(GroupsAt(frame)) do
+				if Find(g) == "T" then return g end
+			end
+		end
+		-- the move tool pressed: true if it was the second click on a text, that one is typed in place
+		function MapPointClicked(frame)
+			local list = GroupsAt(frame)
+			local now = GetTime()
+			local isSecond = now - lastClick < 0.35
+			lastClick = now
+			nextGroup = nil
+			base = nil
+			if isSecond and lastGroup and groupsUnderCursor[lastGroup] and Find(lastGroup) == "T" then
+				lastClick = 0
+				Select(lastGroup)
+				EditTextAt(frame,lastGroup)
+				return true
+			end
+			local found
+			for n,g in ipairs(list) do
+				if g == selected then
+					found = true
+					nextGroup = #list > 1 and list[n % #list + 1] or nil
+				end
+			end
+			if not found then
+				Select(list[1])
+			end
+			lastGroup = selected
+		end
+		-- let go at the same place: the next object below
+		function MapPointReleased(isMoved)
+			if nextGroup and not isMoved then
+				Select(nextGroup)
+			end
+			nextGroup = nil
+		end
+		function EditTextAt(frame,group)
+			local kind,i = Find(group)
+			if kind ~= "T" then return end
+			self:EditTextInput(frame,group,text_pos_X[i] - text_OBJ[i]:GetStringWidth() / 2 - 5,text_pos_Y[i],text_DATA[i])
+		end
+	end
+
 	-- the text tool with an empty "Text to add" field: the text is typed right where the map was clicked,
 	-- Enter puts it there, Escape drops it
 	local textSize = 14	-- of a text typed on the map; the wheel over a text sets it
@@ -3225,8 +3703,16 @@ function module.options:Load()
 	textInput:Hide()
 	textInput:SetScript("OnEnterPressed",function(edit)
 		local text = edit:GetText()
+		local group = edit.group
 		edit:Hide()
 		if text == "" then return end
+		if group then	-- a text that is already on the map
+			SetTextByGroup(group,text)
+			if tool_selected == 5 then
+				module.options:SelectGroup(group)
+			end
+			return
+		end
 		local keep = curr_text
 		curr_text = text
 		module.options:NextGroup()
@@ -3236,15 +3722,21 @@ function module.options:Load()
 	end)
 	textInput:SetScript("OnEscapePressed",function(edit) edit:Hide() end)
 	textInput:SetScript("OnEditFocusLost",function(edit) edit:Hide() end)
-	local function TextInputAt(frame)
-		local x,y = ExRT.F.GetCursorPos(frame)
+	local function TextInputAt(frame,group,x,y,text)
+		if not group then
+			x,y = ExRT.F.GetCursorPos(frame)
+		end
+		textInput.group = group
 		textInput.x,textInput.y = x,y
 		textInput:ClearAllPoints()
 		textInput:SetPoint("LEFT",frame,"TOPLEFT",x,-y)
 		textInput:SetFrameLevel(frame:GetFrameLevel() + 20)
-		textInput:SetText("")
+		textInput:SetText(text or "")
 		textInput:Show()
 		textInput:SetFocus()
+	end
+	function self:EditTextInput(...)
+		TextInputAt(...)
 	end
 
 	self.main.C:SetScript("OnMouseDown",function(self,button)
@@ -3253,6 +3745,7 @@ function module.options:Load()
 			return
 		end
 		prevX,prevY = nil
+		movePrevX,movePrevY = nil	-- what was found by the last pull may have another size now
 		module.options.hint:Hide()
 		if button == "LeftButton" then
 			module.options:NextGroup()
@@ -3262,7 +3755,12 @@ function module.options:Load()
 				self:SetScript("OnUpdate",IconsUpdate)
 			elseif tool_selected == 3 then
 				if curr_text == "" then
-					TextInputAt(self)
+					local group = TextUnderCursor(self)
+					if group then
+						EditTextAt(self,group)
+					else
+						TextInputAt(self)
+					end
 					return
 				end
 				self:SetScript("OnUpdate",TextsUpdate)
@@ -3270,8 +3768,10 @@ function module.options:Load()
 				self:SetScript("OnUpdate",ObjectsUpdate)
 			elseif tool_selected == 5 then
 				if IsEmptyUnderCursor(self) then
+					module.options:SelectGroup(nil)
 					PanStart(self,button)
-				else
+				elseif not MapPointClicked(self) then
+					prevX,prevY = ExRT.F.GetCursorPos(self)
 					self:SetScript("OnUpdate",MoveUpdate)
 				end
 			elseif tool_selected == 6 then
@@ -3286,10 +3786,16 @@ function module.options:Load()
 	end)
 	self.main.C:SetScript("OnMouseUp",function(self,button)
 		if self.popup or button == panButton then return end
-		if tool_selected ~= 1 and button == "LeftButton" then
+		local isMoved = true
+		if tool_selected == 5 and button == "LeftButton" then
+			local x,y = ExRT.F.GetCursorPos(self)
+			isMoved = prevX and (x ~= prevX or y ~= prevY)
+			MapPointReleased(isMoved)
+		end
+		if tool_selected ~= 1 and button == "LeftButton" and isMoved then
 			special_counter = special_counter + 1
 		end
-		if tool_selected == 5 and button == "LeftButton" then
+		if tool_selected == 5 and button == "LeftButton" and isMoved then
 			if isLiveSession then
 				module.options:GenerateString()
 			else
@@ -3312,6 +3818,7 @@ function module.options:Load()
 				text_SIZE[i] = size
 				T:SetFont(T:GetFont(),size,"OUTLINE")
 				textSize = size
+				edited = true
 				special_counter = special_counter + 1
 				return true
 			end
@@ -3320,6 +3827,9 @@ function module.options:Load()
 
 	self.main:SetScript("OnMouseWheel",function(self,delta)
 		if tool_selected == 3 and not self.C.popup and ResizeTextUnderCursor(delta) then
+			return
+		end
+		if not self.C.popup and ResizeSelected(delta) then
 			return
 		end
 		local x,y = ExRT.F.GetCursorPos(self)
