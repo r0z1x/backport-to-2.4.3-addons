@@ -65,7 +65,7 @@ function pullout_cls:UpdateLayout()
 	end
 	local ownThreat = Threat:GetThreat(playerGUID, targetGUID)
 	local scale
-	if Threat:UnitInMeleeRange("target") then
+	if SingleTarget:OwnPullLimit() < 1.2 then
 		scale = 1/1.1
 	else
 		scale = 1/1.3
