@@ -4321,10 +4321,146 @@ end
 
 
 do
+	-- A corner grip that scales the whole window (the contents of these windows have a fixed layout).
+	-- The scale is kept in VMRT.Addon.WindowScale by the key; without a key - by the size of the window.
+	local MIN_SCALE, MAX_SCALE = 0.5, 2
+
+	local function GetStore()
+		if not VMRT or not VMRT.Addon then return end
+		VMRT.Addon.WindowScale = VMRT.Addon.WindowScale or {}
+		return VMRT.Addon.WindowScale
+	end
+	-- the window must fit the screen, otherwise the grip itself is out of reach
+	local function Limit(frame,scale)
+		local k = frame:GetParent():GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local fit = min(UIParent:GetWidth() / (frame:GetWidth() * k), UIParent:GetHeight() / (frame:GetHeight() * k))
+		return max(MIN_SCALE, min(scale, MAX_SCALE, fit))
+	end
+	-- left and top are in the units of UIParent
+	local function Place(frame,scale,left,top)
+		local k = frame:GetParent():GetEffectiveScale() / UIParent:GetEffectiveScale() * scale
+		left = max(0, min(left, UIParent:GetWidth() - frame:GetWidth() * k))
+		top = min(UIParent:GetHeight(), max(top, frame:GetHeight() * k))
+		frame:SetScale(scale)
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left / k,top / k)
+	end
+	local function GetPlace(frame)
+		local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local left, top = frame:GetLeft(), frame:GetTop()
+		if left and top then
+			return left * k, top * k
+		end
+	end
+	local function Save(grip)
+		local store = GetStore()
+		if store then
+			local scale = floor(grip:GetParent():GetScale() * 100 + 0.5) / 100
+			store[grip.key] = scale ~= 1 and scale or nil
+		end
+	end
+
+	-- the saved scale, once: before the first show
+	local function Restore(grip)
+		local store = GetStore()
+		if grip.restored or not store then return end
+		grip.restored = true
+		local frame = grip:GetParent()
+		grip.key = grip.key or format("%dx%d",frame:GetWidth() + 0.5,frame:GetHeight() + 0.5)
+		local scale = tonumber(store[grip.key])
+		if scale then
+			frame:SetScale(Limit(frame,scale))
+		end
+	end
+
+	local function ShowTip(grip)
+		GameTooltip:SetOwner(grip,"ANCHOR_TOPLEFT")
+		GameTooltip:SetText(ExRT.L.bossmodsscale..": "..floor(grip:GetParent():GetScale() * 100 + 0.5).."%")
+		GameTooltip:AddLine(ExRT.L.SetScaleReset,1,1,1)
+		GameTooltip:Show()
+	end
+	local function Stop(grip)
+		if grip.left then
+			grip.left = nil
+			grip:SetScript("OnUpdate",nil)
+			Save(grip)
+		end
+	end
+	local function OnUpdate(grip)
+		if not IsMouseButtonDown("LeftButton") then
+			return Stop(grip)
+		end
+		local frame = grip:GetParent()
+		local x, y = GetCursorPosition()
+		local s = UIParent:GetEffectiveScale()
+		x, y = x / s + grip.dx, y / s + grip.dy
+		local k = frame:GetParent():GetEffectiveScale() / s
+		local scale = Limit(frame,max((x - grip.left) / (frame:GetWidth() * k),(grip.top - y) / (frame:GetHeight() * k)))
+		if scale ~= frame:GetScale() then
+			Place(frame,scale,grip.left,grip.top)
+			ShowTip(grip)
+		end
+	end
+
+	function ELib:ScaleGrip(frame,key)
+		local grip = CreateFrame("Frame",nil,frame)
+		frame.scaleGrip = grip
+		grip.key = key
+		grip.Restore = Restore
+		grip:SetSize(16,16)
+		grip:SetPoint("BOTTOMRIGHT",5,-5)
+		grip:EnableMouse(true)
+		grip.back = grip:CreateTexture(nil,"OVERLAY")
+		grip.back:SetTexture("Interface\\AddOns\\"..MRT243.DIR.."\\media\\Resize")
+		grip.back:SetAllPoints()
+		grip.back:SetAlpha(.7)
+		grip:SetScript("OnShow",function(self)
+			self:SetFrameLevel(self:GetParent():GetFrameLevel() + 60)
+			self:Restore()
+		end)
+		grip:SetScript("OnHide",Stop)
+		grip:SetScript("OnEnter",function(self)
+			self.back:SetAlpha(1)
+			ShowTip(self)
+		end)
+		grip:SetScript("OnLeave",function(self)
+			self.back:SetAlpha(.7)
+			GameTooltip:Hide()
+		end)
+		grip:SetScript("OnMouseDown",function(self,button)
+			local left, top = GetPlace(frame)
+			if not left then return end
+			if button == "RightButton" then
+				Stop(self)
+				Place(frame,1,left,top)
+				Save(self)
+				ShowTip(self)
+			elseif button == "LeftButton" then
+				local x, y = GetCursorPosition()
+				local s = UIParent:GetEffectiveScale()
+				local k = frame:GetEffectiveScale() / s
+				self.left, self.top = left, top
+				-- from the cursor to the very corner of the window, so that it does not jump at the first move
+				self.dx = left + frame:GetWidth() * k - x / s
+				self.dy = top - frame:GetHeight() * k - y / s
+				self:SetScript("OnUpdate",OnUpdate)
+			end
+		end)
+		grip:SetScript("OnMouseUp",function(self,button)
+			if button == "LeftButton" then
+				Stop(self)
+			end
+		end)
+		return grip
+	end
+end
+
+do
 	local function PopupFrameShow(self,anchor,notResetPosIfShown)
 		if self:IsShown() and notResetPosIfShown then
 			return
 		end
+		self.scaleGrip:Restore()
 		local x, y = GetCursorPosition()
 		local Es = self:GetEffectiveScale()
 		x, y = x/Es, y/Es
@@ -4394,6 +4530,8 @@ do
 		self.title:SetText(title or "")
 
 		self.Close:SetScript("OnClick",buttonClose_OnClick)
+
+		ELib:ScaleGrip(self,title and title:find("%S") and title or nil)
 
 		Mod(self,
 			'AddScroll',PopupFrame_AddScrollFrame

@@ -2711,6 +2711,7 @@ function BWInterfaceFrameLoad()
 	BWInterfaceFrame:SetScript("OnDragStart", function(self) self:StartMoving() end)
 	BWInterfaceFrame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
 	BWInterfaceFrame:SetDontSavePosition(true)
+	ELib:ScaleGrip(BWInterfaceFrame,"FightLog")
 
 	ELib:ShadowInside(BWInterfaceFrame)
 

@@ -4490,6 +4490,7 @@ function module.options:Load()
 	local frame = ELib:Popup(L.message):Size(790*SCALE+6,535*SCALE+15+3):Point("LEFT",UIParent,"LEFT",100,0)
 	module.frame = frame
 	frame:Hide()
+	frame.scaleGrip:Hide()		-- this window has its own resize button
 	frame.defWidth = 790*SCALE+6
 	frame.defHeight = 535*SCALE+15+3
 

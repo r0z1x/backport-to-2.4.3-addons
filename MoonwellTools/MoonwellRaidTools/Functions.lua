@@ -1295,6 +1295,7 @@ do
 		end)
 
 		chatWindow.border = ExRT.lib:Shadow(chatWindow,20)
+		ExRT.lib:ScaleGrip(chatWindow,"ToChat")
 
 		chatWindow.title:SetText(ExRT.L.ChatwindowName)
 
