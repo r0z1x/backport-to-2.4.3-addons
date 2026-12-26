@@ -2831,11 +2831,10 @@ function PallyPower:CreateLayout()
 	--self:Debug("CreateLayout()")
 	-- 2.4.3 backport: the original hover cascade was built on the 3.0+ secure
 	-- restricted environment (SecureHandler*Template + _onenter/_onstate/_onhide
-	-- snippets + AddToAutoHide/RegisterAutoHide). None of that exists on 8606, so
-	-- the buttons are plain SecureActionButtons (which DO cast on 2.4.3) and the
-	-- reveal/auto-hide is reimplemented insecurely in SetupFanout(). Showing and
-	-- hiding secure frames is only allowed out of combat, matching PallyPower's
-	-- existing InCombatLockdown guards.
+	-- snippets + AddToAutoHide/RegisterAutoHide). None of that exists on 8606.
+	-- The client's own 2.4.3 templates do the same job, in and out of combat:
+	-- SecureAnchorEnterTemplate (mouse over) and SecureStateHeaderTemplate (shows
+	-- and hides its children by state), see SetupStateHeaders().
 	self.Header = _G["PallyPowerFrame"]
 	self.autoButton = CreateFrame("Button", "PallyPowerAuto", self.Header, "SecureActionButtonTemplate, PallyPowerAutoButtonTemplate")
 	self.autoButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -2846,151 +2845,286 @@ function PallyPower:CreateLayout()
 	self.auraButton:RegisterForClicks("LeftButtonUp")
 	self.classButtons = {}
 	self.playerButtons = {}
+	self.playerHeaders = {}
 	for cbNum = 1, PALLYPOWER_MAXCLASSES do
 		-- create class buttons
-		local cButton = CreateFrame("Button", "PallyPowerC" .. cbNum, self.Header, "SecureActionButtonTemplate, PallyPowerButtonTemplate")
+		local cButton = CreateFrame("Button", "PallyPowerC" .. cbNum, self.Header, "SecureActionButtonTemplate, SecureAnchorEnterTemplate, PallyPowerButtonTemplate")
 		cButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		cButton:EnableMouseWheel(1)
 		self.classButtons[cbNum] = cButton
 		self.playerButtons[cbNum] = {}
+		self.playerHeaders[cbNum] = {}
 		local pButtons = self.playerButtons[cbNum]
 		for pbNum = 1, PALLYPOWER_MAXPERCLASS do
-			local pButton = CreateFrame("Button", "PallyPowerC" .. cbNum .. "P" .. pbNum, UIParent, "SecureActionButtonTemplate, PallyPowerPopupTemplate")
+			local pButton = CreateFrame("Button", "PallyPowerC" .. cbNum .. "P" .. pbNum, UIParent, "SecureActionButtonTemplate, SecureAnchorEnterTemplate, PallyPowerPopupTemplate")
 			pButton:SetParent(cButton)
 			pButton:SetFrameStrata("DIALOG")
-			pButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			pButton:EnableMouseWheel(1)
+			-- AnyUp: the mouse wheel reaches the button as a key binding click
+			-- with the buttons "wu" / "wd" (see SetupStateHeaders)
+			pButton:RegisterForClicks("AnyUp")
+			-- no OnMouseWheel here: the wheel has to fall through to the bindings
+			pButton:EnableMouseWheel(false)
 			pButton:Hide()
 			pButtons[pbNum] = pButton
 		end -- by pbNum
 	end -- by classIndex
 	self:SetupFanout()
+	self:SetupStateHeaders()
 	self:UpdateLayout()
 end
 
--- 2.4.3: addon code cannot show or hide a casting button in combat, but the
--- client's own SecureStateHeader can: a click on a child changes the header's
--- state ("newstate") and every child is shown only in its "showstates". The
--- class and player buttons become children of such a header, so that in combat
--- a right click on a class button opens the list of its players.
--- State 0 = no list, state N = the list of class button N.
--- Built on the first fight with the combat mode on, so that with the mode off
--- the buttons stay exactly as they were.
-function PallyPower:CreateStateHeader()
+-- The hover menu, the same in and out of combat. Addon code cannot show or
+-- hide a casting button in combat, the client's own templates can.
+--
+-- Main header, state 0 = no list, state N = the player list of class button N.
+--   A class button is a SecureAnchorEnterTemplate: mouse over it sends its
+--   number to the header ("state-anchor"), which becomes the state. Mouse out
+--   starts a delayed return to 0 that waits while the mouse is over any class
+--   or player button ("delayhover").
+--
+-- Every player button sits in a header of its own, shown by the main header in
+-- the state of its class button. The state of that small header is the normal
+-- blessing picked for the player: 0-7 (0 = the blessing of the class), +10
+-- while the mouse is over the button. In the +10 states the header binds the
+-- mouse wheel to clicks of the player button ("wu" / "wd"), and those clicks
+-- step the state through the blessings the player may get. A right click casts
+-- the blessing of the current state ("statebutton2" -> "n1".."n7"). So the
+-- wheel picks and the right click casts in combat too. PollPlayerPicks() reads
+-- the states and copies the picks into the assignments. (The header's own
+-- StateChanged callback is not used: it would taint the client code that runs
+-- after it and get the next Show() blocked in combat.)
+local WHEEL_MAX = 7 -- normal blessings 1..7, as in PerformPlayerCycle
+
+function PallyPower:SetupStateHeaders()
 	if self.stateHeader or InCombatLockdown() or not self.classButtons then return end
+	self.playerPick = {}
+	for cb = 1, PALLYPOWER_MAXCLASSES do
+		self.playerPick[cb] = {}
+	end
 	local header = CreateFrame("Frame", "PallyPowerStateHeader", self.Header, "SecureStateHeaderTemplate")
 	header:SetWidth(1)
 	header:SetHeight(1)
 	header:SetPoint("CENTER", self.Header, "CENTER", 0, 0)
+	header:SetAttribute("state", "0")
+	header:SetAttribute("statemap-anchor", "$input")
+	header:SetAttribute("statemap-anchor-leave", ";")
+	header:SetAttribute("delaystatemap-anchor-leave", "*:0")
+	header:SetAttribute("delaytimemap-anchor-leave", "*:0.3")
+	header:SetAttribute("delayhovermap-anchor-leave", "*:true")
 	header:Show()
+
+	local enterMap, leaveMap, remap = {}, {}, {}
+	for k = 0, WHEEL_MAX do
+		enterMap[#enterMap + 1] = k .. ":" .. (10 + k)
+		leaveMap[#leaveMap + 1] = (10 + k) .. ":" .. k
+		if k > 0 then
+			remap[#remap + 1] = k .. "," .. (10 + k) .. ":n" .. k
+		end
+	end
+	enterMap, leaveMap, remap = table.concat(enterMap, ";"), table.concat(leaveMap, ";"), table.concat(remap, ";")
+
 	for cb = 1, PALLYPOWER_MAXCLASSES do
 		local cButton = self.classButtons[cb]
 		local shown = cButton:IsShown()
 		header:SetAttribute("addchild", cButton) -- re-parents the button to the header
 		cButton:SetFrameStrata("LOW")
 		if shown then cButton:Show() else cButton:Hide() end
-		for _, pb in ipairs(self.playerButtons[cb]) do
-			header:SetAttribute("addchild", pb)
-			pb:SetFrameStrata("DIALOG")
-			pb:Hide()
+		cButton:SetAttribute("anchorchild", header)
+		cButton:SetAttribute("*childstate-OnEnter", "^" .. cb)
+		cButton:SetAttribute("*childstate-OnLeave", "^leave")
+		for pb, pButton in ipairs(self.playerButtons[cb]) do
+			local sub = CreateFrame("Frame", "PallyPowerC" .. cb .. "P" .. pb .. "State", header, "SecureStateHeaderTemplate")
+			sub:SetWidth(1)
+			sub:SetHeight(1)
+			sub:SetPoint("CENTER", self.Header, "CENTER", 0, 0)
+			sub:SetAttribute("state", "0")
+			sub:SetAttribute("statemap-anchor-enter", enterMap)
+			sub:SetAttribute("statemap-anchor-leave", leaveMap)
+			sub:SetAttribute("statebindings", "10-" .. (10 + WHEEL_MAX) .. ":wheel;*:none")
+			sub:SetAttribute("showstates", "99") -- a state that never comes
+			header:SetAttribute("addchild", sub)
+			sub:SetAttribute("addchild", pButton)
+			pButton:SetFrameStrata("DIALOG")
+			pButton:SetAttribute("anchorchild", sub)
+			pButton:SetAttribute("*childstate-OnEnter", "^enter")
+			pButton:SetAttribute("*childstate-OnLeave", "^leave")
+			pButton:SetAttribute("bindings-wheel", "MOUSEWHEELUP:wu;MOUSEWHEELDOWN:wd")
+			pButton:SetAttribute("*statebutton2", remap)
+			-- ctrl + right click: back to the blessing of the class
+			pButton:SetAttribute("ctrl-statebutton2", "rst")
+			pButton:SetAttribute("*newstate-rst", "0-" .. WHEEL_MAX .. ":0;*:10")
+			pButton:Hide()
+			self.playerHeaders[cb][pb] = sub
 		end
 	end
 	self.stateHeader = header
 end
 
+-- Wheel steps for one player: the blessings 1..7 this paladin has and the
+-- player may get, plus 0. Returns the "newstate" rules of the wheel up and the
+-- wheel down clicks for the hovered states (10..17).
+function PallyPower:WheelRules(allowed)
+	local up, down = {}, {}
+	for k = 0, WHEEL_MAX do
+		local nxt, prv
+		for i = 1, #allowed do
+			if allowed[i] > k then nxt = allowed[i] break end
+		end
+		for i = #allowed, 1, -1 do
+			if allowed[i] < k then prv = allowed[i] break end
+		end
+		nxt = nxt or allowed[1]
+		prv = prv or allowed[#allowed]
+		down[#down + 1] = (10 + k) .. ":" .. (10 + nxt)
+		up[#up + 1] = (10 + k) .. ":" .. (10 + prv)
+	end
+	return table.concat(up, ";"), table.concat(down, ";")
+end
+
+-- Out of combat: what the wheel and the right click of one player button do.
+function PallyPower:ConfigurePlayerButton(cbNum, pbNum, classIndex, unit)
+	local pButton = self.playerButtons[cbNum][pbNum]
+	local sub = self.playerHeaders and self.playerHeaders[cbNum] and self.playerHeaders[cbNum][pbNum]
+	if not sub or InCombatLockdown() then return end
+	local known = AllPallys[self.player]
+	local allowed = {0}
+	local tankNoSalv = (not self.isWrath) and IsInRaid() and (not self.opt.SalvInCombat) and classmaintanks[unit.unitid] == true
+	for k = 1, WHEEL_MAX do
+		local spell
+		if known and self:CanBuff(self.player, k) and not (k == 7 and unit.name == self.player) and not (k == 4 and tankNoSalv) then
+			spell = self:CanBuffBlessing(k, 0, unit.unitid)
+			if spell and self:NeedsBuff(classIndex, k, unit.name) then
+				allowed[#allowed + 1] = k
+			end
+		end
+		pButton:SetAttribute("*type-n" .. k, "spell")
+		pButton:SetAttribute("*unit-n" .. k, unit.unitid)
+		pButton:SetAttribute("*spell-n" .. k, spell)
+	end
+	local up, down = self:WheelRules(allowed)
+	pButton:SetAttribute("*newstate-wu", up)
+	pButton:SetAttribute("*newstate-wd", down)
+	self:SyncPlayerState(cbNum, pbNum, classIndex, unit)
+end
+
+-- Out of combat: bring the small header in line with the assignment, and make
+-- the plain right click (state 0) cast the blessing of the class.
+function PallyPower:SyncPlayerState(cbNum, pbNum, classIndex, unit)
+	local sub = self.playerHeaders and self.playerHeaders[cbNum] and self.playerHeaders[cbNum][pbNum]
+	if not sub or InCombatLockdown() then return end
+	local pButton = self.playerButtons[cbNum][pbNum]
+	local state = tonumber(sub:GetAttribute("state")) or 0
+	-- a wheel pick not yet seen by PollPlayerPicks goes into the assignments
+	-- first, otherwise the old assignment would undo it here
+	if state % 10 ~= (self.playerPick[cbNum][pbNum] or 0) then
+		self.playerPick[cbNum][pbNum] = state % 10
+		self:PlayerPicked(cbNum, pbNum, state % 10, true)
+	end
+	local assigned = 0
+	local mine = PallyPower_NormalAssignments[self.player]
+	if mine and mine[classIndex] and mine[classIndex][unit.name] then
+		assigned = tonumber(mine[classIndex][unit.name]) or 0
+	end
+	if assigned < 0 or assigned > WHEEL_MAX then assigned = 0 end
+	local hovered = state >= 10
+	-- a button hidden or moved from under the mouse gets no "mouse out": its
+	-- header would keep the wheel bound
+	if hovered and not (pButton:IsVisible() and MouseIsOver(pButton)) then
+		hovered = false
+	end
+	local want = assigned + (hovered and 10 or 0)
+	self.playerPick[cbNum][pbNum] = assigned
+	if want ~= state then
+		sub:SetAttribute("state", tostring(want))
+	end
+	local _, classSpell = self:GetSpellID(classIndex)
+	local nSpell = self:CanBuffBlessing(classSpell, 0, unit.unitid)
+	if classSpell == 4 and (not self.isWrath) and IsInRaid() and (not self.opt.SalvInCombat) and classmaintanks[unit.unitid] == true then
+		nSpell = nil
+	end
+	pButton:SetAttribute("spell2", nSpell)
+end
+
+-- The wheel or ctrl + right click picked another normal blessing for a
+-- player. Works in combat: the assignment is plain addon data.
+function PallyPower:PlayerPicked(cbNum, pbNum, picked, quiet)
+	local pButton = self.playerButtons[cbNum][pbNum]
+	local classID = pButton:GetAttribute("classID")
+	local playerID = pButton:GetAttribute("playerID")
+	if not (classID and playerID and classID > 0 and playerID > 0) then return end
+	local unit = classes[classID] and classes[classID][playerID]
+	if not (unit and unit.name) then return end
+	local mine = PallyPower_NormalAssignments[self.player]
+	local assigned = mine and mine[classID] and mine[classID][unit.name] or 0
+	if picked == assigned then return end
+	SetNormalBlessings(self.player, classID, unit.name, picked)
+	if picked == 0 then
+		-- SetNormalBlessings tells the others only about a blessing that is set
+		self:SendNormalBlessings(self.player, classID, unit.name)
+	end
+	if not quiet then
+		self:UpdatePButton(pButton, pButton:GetName(), classID, playerID)
+	end
+end
+
+-- Ten times a second, in and out of combat: the picks of the open list.
+function PallyPower:PollPlayerPicks()
+	local header = self.stateHeader
+	if not header then return end
+	local cb = tonumber(header:GetAttribute("state")) or 0
+	if cb < 1 or cb > PALLYPOWER_MAXCLASSES then return end
+	for pb, sub in ipairs(self.playerHeaders[cb]) do
+		local pick = (tonumber(sub:GetAttribute("state")) or 0) % 10
+		if pick ~= (self.playerPick[cb][pb] or 0) then
+			self.playerPick[cb][pb] = pick
+			self:PlayerPicked(cb, pb, pick)
+		end
+	end
+end
+
 -- Called from PLAYER_REGEN_DISABLED, the last moment a button can be set up.
--- With the combat mode on, for the fight:
---   left click on a class button  = the blessing picked now: the greater one
---     somebody lacks, else the normal one somebody lacks, else the greater one;
---   right click on a class button = open or close the list of its players;
---   in the list: left click = greater, right click = normal blessing on the player.
+-- With the combat mode on, the left click of a class button is fixed for the
+-- fight: the greater blessing somebody lacks, else the normal one somebody
+-- lacks, else the greater one. The player lists open by mouse over as always.
 function PallyPower:ArmCombatButtons()
 	if InCombatLockdown() or not self.classButtons then return end
 	if not (isPally and self.opt.autobuff.combat) then return end
-	self:CreateStateHeader()
-	if not self.stateHeader then return end
 	for cb = 1, PALLYPOWER_MAXCLASSES do
 		local cButton = self.classButtons[cb]
 		local classID = cButton:GetAttribute("classID")
-		local used = cButton:GetAttribute("Display") == 1 and classID and classID > 0
-		if used then
+		if cButton:GetAttribute("Display") == 1 and classID and classID > 0 then
 			self:ButtonPreClick(cButton, "LeftButton")
 			if not cButton:GetAttribute("macrotext1") then
 				self:ButtonPostClick(cButton, "LeftButton")
 			end
-			cButton:SetAttribute("macrotext2", nil)
-			cButton:SetAttribute("*newstate2", cb .. ":0;*:" .. cb)
-		end
-		for _, pb in ipairs(self.playerButtons[cb]) do
-			local playerID = pb:GetAttribute("playerID")
-			if used and playerID and playerID > 0 then
-				pb:SetAttribute("showstates", tostring(cb))
-			else
-				pb:SetAttribute("showstates", "99") -- a state that never comes
-			end
-			pb:Hide()
 		end
 	end
-	self.stateHeader:SetAttribute("state", "0")
-	self.combatArmed = true
-end
-
-function PallyPower:DisarmCombatButtons()
-	if not self.combatArmed or InCombatLockdown() or not self.stateHeader then return end
-	self.stateHeader:SetAttribute("state", "0")
-	for cb = 1, PALLYPOWER_MAXCLASSES do
-		self.classButtons[cb]:SetAttribute("*newstate2", nil)
-		for _, pb in ipairs(self.playerButtons[cb]) do
-			pb:SetAttribute("showstates", nil)
-			pb:Hide()
-		end
-	end
-	self.combatArmed = nil
 end
 
 function PallyPower:PLAYER_REGEN_ENABLED()
 	self:ClearAutoBuffPreset()
-	self:DisarmCombatButtons()
+	-- the layout could not be built or refreshed during the fight
+	self:SetupStateHeaders()
+	self:UpdateLayout()
 end
 
--- Insecure replacement for the secure hover cascade. Hovering the auto button
--- reveals the class buttons; hovering a class button reveals that class's player
--- popups (and hides the others). A lightweight OnUpdate driver hides the
--- hover-only popups once the mouse leaves the whole cluster. All show/hide is
--- gated on InCombatLockdown (protected frames cannot be shown/hidden in combat).
+-- The class buttons can be hidden until the mouse is over the auto button
+-- (option "show class buttons" off). That part is plain addon code and works
+-- out of combat only; the player lists are driven by the state header.
 function PallyPower:SetupFanout()
 	local pp = self
-
-	-- 2.4.3 backport: OnEnter/OnLeave hooks on the secure class buttons proved
-	-- unreliable on this client, so instead poll the mouse position. Hovering a
-	-- class button reveals that class's player popups; leaving the whole cluster
-	-- (auto button + class buttons + shown popups) hides them again. All show/
-	-- hide is out-of-combat only.
 	local driver = CreateFrame("Frame")
 	driver.elapsed = 0
 	driver:SetScript("OnUpdate", function(self, e)
 		self.elapsed = self.elapsed + e
 		if self.elapsed < 0.1 then return end
 		self.elapsed = 0
+		pp:PollPlayerPicks()
 		if InCombatLockdown() then return end
 
-		local overAuto = pp.autoButton and pp.autoButton:IsShown() and MouseIsOver(pp.autoButton)
-		if overAuto then
+		if pp.autoButton and pp.autoButton:IsShown() and MouseIsOver(pp.autoButton) then
 			pp:RevealClassButtons()
-		end
-
-		local hoveredClass
-		for cb = 1, PALLYPOWER_MAXCLASSES do
-			local cButton = pp.classButtons[cb]
-			if cButton:IsShown() and MouseIsOver(cButton) then
-				hoveredClass = cb
-				break
-			end
-		end
-
-		if hoveredClass then
-			pp:RevealPlayerButtons(hoveredClass)
-		elseif not overAuto and not pp:MouseOverFanout() then
+		elseif not pp:MouseOverFanout() then
 			pp:HideFanout()
 		end
 	end)
@@ -3003,7 +3137,7 @@ function PallyPower:MouseOverFanout()
 		local cButton = self.classButtons[cb]
 		if cButton:IsShown() and MouseIsOver(cButton) then return true end
 		for _, pb in ipairs(self.playerButtons[cb]) do
-			if pb:IsShown() and MouseIsOver(pb) then return true end
+			if pb:IsVisible() and MouseIsOver(pb) then return true end
 		end
 	end
 	return false
@@ -3019,36 +3153,11 @@ function PallyPower:RevealClassButtons()
 	end
 end
 
-function PallyPower:RevealPlayerButtons(cbNum)
-	if InCombatLockdown() then return end
-	-- only one class column of popups is visible at a time
-	for i = 1, PALLYPOWER_MAXCLASSES do
-		if i ~= cbNum then
-			for _, pb in ipairs(self.playerButtons[i]) do
-				pb:Hide()
-			end
-		end
-	end
-	for _, pb in ipairs(self.playerButtons[cbNum]) do
-		if pb:GetAttribute("Display") == 1 then
-			pb:Show()
-		else
-			pb:Hide()
-		end
-	end
-end
-
 function PallyPower:HideFanout()
 	if InCombatLockdown() then return end
+	if self.opt.display.showClassButtons then return end
 	for cb = 1, PALLYPOWER_MAXCLASSES do
-		-- player buttons are hover popups: always hidden when the cluster is left
-		for _, pb in ipairs(self.playerButtons[cb]) do
-			pb:Hide()
-		end
-		-- class buttons persist only when the option keeps them shown
-		if not self.opt.display.showClassButtons then
-			self.classButtons[cb]:Hide()
-		end
+		self.classButtons[cb]:Hide()
 	end
 end
 
@@ -3070,6 +3179,7 @@ function PallyPower:UpdateLayout()
 	if InCombatLockdown() then return end
 	-- roster/bucket events can fire before CreateLayout has built the buttons
 	if not self.classButtons then return end
+	self:SetupStateHeaders() -- no-op once built; the first try may fall into a fight
 
 	PallyPowerFrame:SetScale(self.opt.buffscale)
 	local x = self.opt.display.buttonWidth
@@ -3251,7 +3361,12 @@ function PallyPower:UpdateLayout()
 				else
 					pButton:SetAttribute("Display", 0)
 				end
-					pButton:Hide() -- hover popup: hidden until the fanout driver reveals it
+				-- shown inside its own header, which the state header shows while
+				-- the mouse is over this class button
+				pButton:Show()
+				if self.playerHeaders[cbNum][pbNum] then
+					self.playerHeaders[cbNum][pbNum]:SetAttribute("showstates", self.opt.display.showPlayerButtons and tostring(cbNum) or "99")
+				end
 				pButton:SetAttribute("classID", classIndex)
 				pButton:SetAttribute("playerID", pbNum)
 				local unit = self:GetUnit(classIndex, pbNum)
@@ -3279,17 +3394,20 @@ function PallyPower:UpdateLayout()
 				else
 					pButton:SetAttribute("spell2", nSpell)
 				end
-				-- Reset Alternate Blessings
-				if unit and unit.name and classIndex then
-					pButton:SetAttribute("ctrl-type2", "macro")
-					pButton:SetAttribute("ctrl-macrotext2", "/run PallyPower_NormalAssignments['" .. self.player .. "'][" .. classIndex .. "]['" .. unit.name .. "'] = nil")
-				end
+				-- Reset Alternate Blessings: ctrl + right click, see SetupStateHeaders
+				pButton:SetAttribute("ctrl-type2", nil)
+				pButton:SetAttribute("ctrl-macrotext2", nil)
+				self:ConfigurePlayerButton(cbNum, pbNum, classIndex, unit)
 			end
 			for pbNum = classlist[classIndex] + 1, PALLYPOWER_MAXPERCLASS do
 				local pButton = pButtons[pbNum]
 				pButton:SetAttribute("Display", 0)
 				pButton:SetAttribute("classID", 0)
 				pButton:SetAttribute("playerID", 0)
+				pButton:Hide()
+				if self.playerHeaders[cbNum][pbNum] then
+					self.playerHeaders[cbNum][pbNum]:SetAttribute("showstates", "99")
+				end
 			end
 		end
 	end
@@ -3306,7 +3424,14 @@ function PallyPower:UpdateLayout()
 			pButton:SetAttribute("classID", 0)
 			pButton:SetAttribute("playerID", 0)
 			pButton:Hide()
+			if self.playerHeaders[i][pbNum] then
+				self.playerHeaders[i][pbNum]:SetAttribute("showstates", "99")
+			end
 		end
+	end
+	-- apply the new "showstates" without closing the list that is open
+	if self.stateHeader then
+		self.stateHeader:SetAttribute("state", tostring(self.stateHeader:GetAttribute("state") or "0"))
 	end
 
 	-- Preset Button handling: show/hide if leader
@@ -3685,6 +3810,14 @@ function PallyPower:UpdatePButton(button, baseName, classID, playerID, mousebutt
 				button:SetAttribute("spell1", gSpell)
 				-- Normal Blessings [enabled]
 				button:SetAttribute("spell2", nSpell)
+			end
+			-- the picked normal blessing is cast through the state of the
+			-- button's header; the plain right click is the blessing of the class
+			local _, _, cb, pb = strfind(baseName, "^PallyPowerC(%d+)P(%d+)$")
+			if cb then
+				self:SyncPlayerState(tonumber(cb), tonumber(pb), classID, unit)
+				spellID = self:GetSpellID(classID, unit.name)
+				buffIcon:SetTexture(self.NormalBlessingIcons[spellID] or self.BlessingIcons[spellID])
 			end
 		end
 		

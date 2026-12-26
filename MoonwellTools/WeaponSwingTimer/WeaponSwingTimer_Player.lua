@@ -688,6 +688,8 @@ addon_data.player.UpdateConfigPanelValues = function()
     panel.show_offhand_checkbox:SetChecked(settings.show_offhand)
     panel.show_sync_checkbox:SetChecked(settings.show_sync)
     panel.seal_twist_checkbox:SetChecked(settings.seal_twist)
+    panel.twist_rotation_checkbox:SetChecked(settings.twist_rotation)
+    panel.twist_guide_checkbox:SetChecked(settings.twist_guide)
     panel.show_border_checkbox:SetChecked(settings.show_border)
     panel.classic_bars_checkbox:SetChecked(settings.classic_bars)
     panel.fill_empty_checkbox:SetChecked(settings.fill_empty)
@@ -735,6 +737,16 @@ end
 
 addon_data.player.SealTwistCheckBoxOnClick = function(self)
     character_player_settings.seal_twist = self:GetChecked() and true or false
+    addon_data.player.UpdateVisualsOnSettingsChange()
+end
+
+addon_data.player.TwistRotationCheckBoxOnClick = function(self)
+    character_player_settings.twist_rotation = self:GetChecked() and true or false
+    addon_data.player.UpdateVisualsOnSettingsChange()
+end
+
+addon_data.player.TwistGuideCheckBoxOnClick = function(self)
+    character_player_settings.twist_guide = self:GetChecked() and true or false
     addon_data.player.UpdateVisualsOnSettingsChange()
 end
 
@@ -1032,9 +1044,24 @@ addon_data.player.CreateConfigPanel = function(parent_panel)
         "PlayerSealTwistCheckBox",
         panel,
         "Seal Twist",
-        "Marks the main-hand bar 0.5s before the swing lands. The bar turns green once the fill passes the mark, but only while Seal of Command is up and you are off the global cooldown; otherwise it stays red.",
+        "Paladin: replaces the bar with the seal twisting bar. Bar in the colour of the seal, lines for the twist window, the seal cooldown and Judgement, the active seals with their time left, the rotation for your speed and the next action guide.",
         addon_data.player.SealTwistCheckBoxOnClick)
     panel.seal_twist_checkbox:SetPoint("TOPLEFT", 10, -200)
+    -- Seal twist bar: rotation icons and next action guide
+    panel.twist_rotation_checkbox = addon_data.config.CheckBoxFactory(
+        "PlayerTwistRotationCheckBox",
+        panel,
+        "Twist Rotation",
+        "Seal Twist bar: shows the twist rotation for your weapon speed and haste above the bar.",
+        addon_data.player.TwistRotationCheckBoxOnClick)
+    panel.twist_rotation_checkbox:SetPoint("TOPLEFT", 10, -220)
+    panel.twist_guide_checkbox = addon_data.config.CheckBoxFactory(
+        "PlayerTwistGuideCheckBox",
+        panel,
+        "Next Action Guide",
+        "Seal Twist bar: in combat shows what to press next (Seal of Command, Seal of Blood, twist, Crusader Strike) with HOLD, Judgement and filler cues. Drag it with the bars unlocked.",
+        addon_data.player.TwistGuideCheckBoxOnClick)
+    panel.twist_guide_checkbox:SetPoint("TOPLEFT", 10, -240)
 
     -- Width EditBox
     panel.width_editbox = addon_data.config.EditBoxFactory(

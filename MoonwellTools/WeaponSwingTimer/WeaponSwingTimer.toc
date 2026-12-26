@@ -39,3 +39,4 @@ WeaponSwingTimer_GCD.lua
 WeaponSwingTimer_Config.lua
 WeaponSwingTimer_Core.lua
 WeaponSwingTimer_MoonwellServer.lua
+WeaponSwingTimer_SealTwist.lua

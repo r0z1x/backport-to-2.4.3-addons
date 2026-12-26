@@ -77,6 +77,7 @@ WeaponSwingTimer\WeaponSwingTimer_GCD.lua
 WeaponSwingTimer\WeaponSwingTimer_Config.lua
 WeaponSwingTimer\WeaponSwingTimer_Core.lua
 WeaponSwingTimer\WeaponSwingTimer_MoonwellServer.lua
+WeaponSwingTimer\WeaponSwingTimer_SealTwist.lua
 
 #############################################
 # Hub / launcher                            #

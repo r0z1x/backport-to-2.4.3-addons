@@ -59,7 +59,7 @@
 		</Layers>
 		<Scripts>
 			<OnMouseWheel>
-				if (delta==-1) then
+				if ((delta or arg1)==-1) then
 					PallyPower:SealCycle();
 				else
 					PallyPower:SealCycleBackward();
@@ -115,7 +115,7 @@
 		<Scripts>
 			<OnMouseWheel>
 				if InCombatLockdown() then return false end
-				if (delta==-1) then  --mouse wheel down
+				if ((delta or arg1)==-1) then  --mouse wheel down
 					PallyPower:PerformAuraCycle(PallyPower.player, true);
 				else
 					PallyPower:PerformAuraCycleBackwards(PallyPower.player, true);
@@ -269,7 +269,7 @@
 			</PostClick>
 			<OnMouseWheel>
 				if InCombatLockdown() then return false end
-				if (delta==-1) then --mouse wheel down
+				if ((delta or arg1)==-1) then --mouse wheel down
 					PallyPower:PerformCycle(PallyPower.player, self:GetAttribute("classID"), true);
 				else
 					PallyPower:PerformCycleBackwards(PallyPower.player, self:GetAttribute("classID"), true);
@@ -364,14 +364,13 @@
 				PallyPower:PButtonPreClick(self, button, down);
 			</PreClick>
 			<PostClick>
-				PallyPower:UpdatePButtonOnPostClick(self, button, down);
+				-- "wu" / "wd": the mouse wheel, bound to this button while the mouse
+				-- is over it; "rst": ctrl + right click. They pick a blessing and
+				-- cast nothing (PallyPower:SetupStateHeaders).
+				local b = button or arg1;
+				if b == "wu" or b == "wd" or b == "rst" then return end
+				PallyPower:UpdatePButtonOnPostClick(self, b, down);
 			</PostClick>
-			<OnMouseWheel>
-				if InCombatLockdown() then return false end
-				local pname = (PallyPower:GetUnit(self:GetAttribute("classID"), self:GetAttribute("playerID"))).name
-				PallyPower:PerformPlayerCycle(delta, pname, self:GetAttribute("classID"));
-				PallyPower:ButtonsUpdate();
-			</OnMouseWheel>
 		</Scripts>
 	</Button>
 
@@ -536,7 +535,7 @@
 				PallyPowerPlayerButton_OnClick(self, button, down);
 			</OnClick>
 			<OnMouseWheel>
-				PallyPowerPlayerButton_OnMouseWheel(self, delta);
+				PallyPowerPlayerButton_OnMouseWheel(self, delta or arg1);
 			</OnMouseWheel>
 		</Scripts>
 	</Button>
@@ -752,7 +751,7 @@
 				PallyPowerGridButton_OnClick(self, button, down);
 			</OnClick>
 			<OnMouseWheel>
-				PallyPowerGridButton_OnMouseWheel(self, delta);
+				PallyPowerGridButton_OnMouseWheel(self, delta or arg1);
 			</OnMouseWheel>
 		</Scripts>
 	</Button>
@@ -932,7 +931,7 @@
 				PallyPowerAuraButton_OnClick(self, button, down);
 			</OnClick>
 			<OnMouseWheel>
-				PallyPowerAuraButton_OnMouseWheel(self, delta);
+				PallyPowerAuraButton_OnMouseWheel(self, delta or arg1);
 			</OnMouseWheel>
 		</Scripts>
 	</Button>
