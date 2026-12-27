@@ -6,7 +6,7 @@ behaves like stock 2.4.3.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `WoW.exe` | 8 271 360 bytes | `2132cfbc8167646bc981685703f6067935131312a3ad9eb467620b8d2afdaf6c` |
+| `WoW.exe` | 8 271 360 bytes | `93f71db3d9d30b5ca9c2724a3656ce24ec452699a9eddde08e0a49df10cf3ca6` |
 
 ## Install
 
@@ -37,6 +37,7 @@ realmlist the feature falls back to stock 2.4.3 behaviour at once.
 | **Nameplate distance for addons** | none | the distance to the unit (squared, in yards) is put into the nameplate frame's `GetID()`; [ElvUI](../ElvUI) uses it to shrink distant plates |
 | **Shadowform stays on when you mount** while you look like something else (the Noggenfogger Elixir skeleton, for example) | using a mount item cancels the form | the form stays; druid forms are still cancelled |
 | **The quiver no longer hides a weapon on your back** when you draw a bow (Warglaives of Azzinoth, two-handed weapons) | the quiver takes the place of the main-hand weapon | the weapon stays and the quiver is not shown; with nothing from the main hand on the back the quiver shows as before |
+| **Raid subgroups can be changed by addons in combat** | an addon's swap or move of raid members is blocked while you are in combat | the swap goes through; [RaidSwap](../RaidSwap) uses it to bring a shaman with Bloodlust or Heroism into a group during a fight. The raid leader or an assistant only, as before |
 
 `[@cursor]` and `[@player]` notes: write `cursor` / `player` in lower case; items work
 when named (`/use [@cursor] Adamantite Grenade`), not by bag/slot number (`/use 0 1`,
