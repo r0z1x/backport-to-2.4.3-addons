@@ -3,7 +3,8 @@
 -- just those two between their subgroups. Press it again and they swap back.
 --   * Each row is one pair: [ name ] <-> [ name ] [Swap].
 --   * "+ Add pair" / "- Remove pair" change how many pairs you have.
---   * Nobody is ever moved without a click: Bloodlust only lights the row up.
+--   * A pair swapped with a button goes back by itself when the shaman it brought
+--     in has cast Bloodlust / Heroism. Nobody else is moved without a click.
 --   * "Swap All" swaps a pair only when the shaman it brings in has Bloodlust /
 --     Heroism ready. The left name is the one who starts in the group, the right
 --     name the one who replaces him. A pair's own Swap button always swaps.
@@ -587,7 +588,7 @@ local function LustSeen(name, age, fromSync)
     if age > 10 then return end
 
     -- Only a row that was swapped with a button lights up, matched against the
-    -- players of that moment (row.pair). Moving the pair back is a click.
+    -- players of that moment (row.pair).
     for _, row in ipairs(rows) do
         if row.armed and row.pair then
             local hitA = NormName(row.pair[1]) == key
@@ -598,6 +599,24 @@ local function LustSeen(name, age, fromSync)
                 SetRowGlow(row, true)
                 row.armed = false
             end
+        end
+    end
+
+    -- A pair swapped with a button goes back by itself once the shaman it brought in
+    -- has cast his Bloodlust: the row where he is the right name and now stands in
+    -- the place of the left one. Seats are made only by button swaps (SwapDone).
+    if not CanManage() then return end
+    for _, row in ipairs(rows) do
+        local ia, ib = FindPair(row)
+        if ia and SeatOccupant(ia) == ib and NormName((GetRaidRosterInfo(ib))) == key then
+            local nameA, nameB = GetRaidRosterInfo(ia), GetRaidRosterInfo(ib)
+            if not IsPending(nameA, nameB) then
+                clickDone, clickNote = {}, nil
+                if RequestSwap(row, ia, ib) then
+                    SetStatus("Lust cast: " .. nameA .. " goes back for " .. nameB .. " ...", false)
+                end
+            end
+            break
         end
     end
 end
