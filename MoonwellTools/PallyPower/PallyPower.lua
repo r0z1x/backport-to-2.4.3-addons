@@ -2727,6 +2727,21 @@ function PallyPower:UpdateRoster()
 			else
 				tmp.rank = UnitIsGroupLeader(unitid) and 2 or 0
 				tmp.subgroup = 1
+				-- A raid pet sits in its owner's subgroup: with "hide high groups" on, the pet of
+				-- a player outside the subgroups of this raid is hidden together with him.
+				if isPet and IsInRaid() then
+					local owner = tonumber((select(3, unitid:find("(%d+)"))))
+					local ownerGroup = owner and select(3, GetRaidRosterInfo(owner))
+					if ownerGroup then
+						tmp.subgroup = ownerGroup
+						if self.opt.hideHighGroups then
+							local maxPlayerCount = (select(5, GetInstanceInfo()))
+							if maxPlayerCount and (maxPlayerCount > 5) and (ownerGroup > math.ceil(maxPlayerCount/5)) then
+								tmp.class = nil
+							end
+						end
+					end
+				end
 			end
 			if tmp.class == "PALADIN" and (not isPet) then
 				if AllPallys[tmp.name] then
