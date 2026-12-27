@@ -778,7 +778,7 @@ function ExRT.F.IsPlayerRLorOfficer(unitName)
 	for i=1,GetNumGroupMembers() do
 		local name,rank = GetRaidRosterInfo(i)
 		if UnitIsUnit(unitName,"raid"..i) or UnitIsUnit(shortName,"raid"..i) then
-			if rank > 0 then
+			if (rank or 0) > 0 then
 				return rank
 			else
 				return false
@@ -989,7 +989,8 @@ function ExRT.F.IterateRoster(maxGroup,index)
 			return
 		end
 		local name, rank, subgroup, level, class, fileName, zone, online, isDead, role, isML, combatRole = GetRaidRosterInfo(index)
-		if subgroup > maxGroup then
+		-- the roster is being rebuilt (someone joined or left): the slot is counted but still empty
+		if not subgroup or subgroup > maxGroup then
 			return ExRT.F.IterateRoster(maxGroup,index)
 		end
 		local guid = UnitGUID("raid"..index)

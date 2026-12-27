@@ -429,7 +429,9 @@ function module.options:Load()
 
 		for i=1,GetNumGroupMembers() do
 			local name, rank, subgroup = GetRaidRosterInfo(i)
-			if not canaccessvalue or canaccessvalue(name) then
+			if not name or not subgroup then
+				-- roster slot still empty while the raid is being rebuilt
+			elseif not canaccessvalue or canaccessvalue(name) then
 				tinsert(roster[subgroup],name)
 			else
 				secretlock = true
@@ -1396,13 +1398,15 @@ function module:ProcessRoster()
 	for i=1,8 do groupSize[i] = 0 end
 	for i=1,GetNumGroupMembers() do
 		local name, rank, subgroup = GetRaidRosterInfo(i)
-		if not needGroup[name] and name:find("%-") and needGroup[strsplit("-",name)] then
-			name = strsplit("-",name)
+		if name and subgroup then	-- an empty slot while the roster is being rebuilt
+			if not needGroup[name] and name:find("%-") and needGroup[strsplit("-",name)] then
+				name = strsplit("-",name)
+			end
+			currentGroup[name] = subgroup
+			nameToID[name] = i
+			groupSize[subgroup] = groupSize[subgroup] + 1
+			currentPos[name] = groupSize[subgroup]
 		end
-		currentGroup[name] = subgroup
-		nameToID[name] = i
-		groupSize[subgroup] = groupSize[subgroup] + 1
-		currentPos[name] = groupSize[subgroup]
 	end
 
 	--Debug(currentGroup,currentPos,needGroup,needPosInGroup)

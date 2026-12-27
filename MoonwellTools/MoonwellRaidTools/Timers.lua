@@ -199,7 +199,7 @@ local function GetDynamicPullTime()
 	end
 	for i=1,n do
 		local name,_, subgroup, _, _, _, _, online = GetRaidRosterInfo(i)
-		if subgroup <= 6 and online then
+		if subgroup and subgroup <= 6 and online then
 			local spec = ExRT.A.Inspect.db.inspectDB[name] and ExRT.A.Inspect.db.inspectDB[name].spec
 			if spec then
 				local currTime = VMRT.Timers.specTimes[spec] or defaultSpecTimers[spec] or 10
