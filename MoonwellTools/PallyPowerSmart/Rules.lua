@@ -180,6 +180,19 @@ function Rules:IsSpecValid(class, spec)
 	return (set and set[spec]) and true or false
 end
 
+-- A spec that makes its owner a tank with no Main Tank mark in the raid. Feral
+-- druids in raids are bears almost always, so every detected feral counts as a
+-- tank (no Salvation) while opts.feralIsTank is on. The one way to mark a cat is
+-- to pin "Feral" by hand in the spec panel: a manual pin is taken as it is.
+function Rules:SpecCountsAsTank(class, spec, src)
+	if class ~= "DRUID" then return false end
+	if spec == "FERAL_TANK" then return true end
+	if spec == "FERAL" and src ~= "manual" and NS.opts and NS.opts.feralIsTank then
+		return true
+	end
+	return false
+end
+
 function Rules:MatchSpecGroup(class, spec, isTank)
 	local groups = self.SpecGroups[class]
 	if not groups then return nil end

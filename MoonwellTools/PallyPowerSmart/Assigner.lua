@@ -78,12 +78,12 @@ local function unitIsTank(unit, raidIndex)
 	if raidIndex then
 		role = select(10, GetRaidRosterInfo(raidIndex))
 	end
-	local _, _, roleOverride = NS.Registry:Resolve(guid)
+	local spec, src, roleOverride = NS.Registry:Resolve(guid)
 	if roleOverride == "TANK" then return true end
 	if roleOverride == "DPS" then return false end
 	if role == "MAINTANK" then return true end
 	if role == "MAINASSIST" and NS.opts.mainAssistIsTank then return true end
-	return false
+	return NS.Rules:SpecCountsAsTank(select(2, UnitClass(unit)), spec, src)
 end
 
 function Assigner:BuildRoster()

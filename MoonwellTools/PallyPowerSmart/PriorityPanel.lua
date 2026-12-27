@@ -365,7 +365,7 @@ function Panel:RefreshCounts()
 			local isPet = unit:find("pet")
 			if cls and not isPet then
 				local spec, src = NS.Registry:Resolve(guid)
-				local isTank = false
+				local isTank = NS.Rules:SpecCountsAsTank(cls, spec, src)
 				if IsInRaid() then
 					local n = select(3, unit:find("(%d+)"))
 					if n then

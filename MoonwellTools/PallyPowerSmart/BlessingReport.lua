@@ -105,8 +105,8 @@ end
 -- data: read PallyPower's assignment tables into a report model
 -------------------------------------------------------------------------------
 
-local function unitIsTank(guid, raidIndex)
-	local _, _, role = NS.Registry:Resolve(guid)
+local function unitIsTank(guid, raidIndex, class)
+	local spec, src, role = NS.Registry:Resolve(guid)
 	if role == "TANK" then return true end
 	if role == "DPS" then return false end
 	if raidIndex then
@@ -114,7 +114,7 @@ local function unitIsTank(guid, raidIndex)
 		if r == "MAINTANK" then return true end
 		if r == "MAINASSIST" and NS.opts.mainAssistIsTank then return true end
 	end
-	return false
+	return NS.Rules:SpecCountsAsTank(class, spec, src)
 end
 
 local function normalFor(palName, classID, recName)
@@ -200,7 +200,7 @@ function Report:Compute()
 				local rec = {
 					name = name, class = class, classID = classID,
 					spec = spec, src = src, role = role,
-					isTank = unitIsTank(guid, u.raidIndex), buffs = {},
+					isTank = unitIsTank(guid, u.raidIndex, class), buffs = {},
 				}
 				classHasMember[classID] = true
 

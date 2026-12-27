@@ -338,6 +338,7 @@ local function buildMenu()
 		{text = " ", isTitle = true, notCheckable = 1},
 		{text = "Rules", isTitle = true, notCheckable = 1},
 		toggleItem("Count Main Assist as tank", "mainAssistIsTank"),
+		toggleItem("Count feral druids as tanks", "feralIsTank"),
 		toggleItem("Spec heuristics", "useHeuristics"),
 		toggleItem("Inspect scanning", "useInspect"),
 		toggleItem("Broadcast my talents", "broadcast"),

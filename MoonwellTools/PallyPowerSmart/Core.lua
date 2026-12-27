@@ -31,6 +31,7 @@ NS.SOURCE_LABEL = {
 local DEFAULT_OPTS = {
 	enabled = true,
 	mainAssistIsTank = true,
+	feralIsTank = true,
 	useHeuristics = true,
 	useInspect = true,
 	broadcast = true,
