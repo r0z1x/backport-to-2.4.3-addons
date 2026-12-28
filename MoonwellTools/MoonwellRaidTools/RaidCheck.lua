@@ -1946,8 +1946,16 @@ end
 
 module.frame = ELib:Template("ExRTDialogModernTemplate",UIParent)
 module.frame:SetSize(430+60+30+((ExRT.isClassic or ExRT.isFE) and 30*RCW_liveToClassicDiff or 0)+RCW_liveToslDiff,100)
-module.frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
-module.frame:SetFrameStrata("DIALOG")
+-- 2.4.3: the client asks "Ready?" in ReadyCheckFrame, at the centre of the screen and in the MEDIUM strata. This
+-- window in DIALOG at the same centre covered its Yes and No buttons, so it stays a strata lower and opens under it.
+local stockReadyCheck = _G.ReadyCheckFrame
+if stockReadyCheck then
+	stockReadyCheck:SetFrameStrata("DIALOG")
+	module.frame:SetPoint("TOP",stockReadyCheck,"BOTTOM",0,-10)
+else
+	module.frame:SetPoint("CENTER",UIParent,"CENTER",0,0)
+end
+module.frame:SetFrameStrata("HIGH")
 module.frame:EnableMouse(true)
 module.frame:SetMovable(true)
 module.frame:RegisterForDrag("LeftButton")
