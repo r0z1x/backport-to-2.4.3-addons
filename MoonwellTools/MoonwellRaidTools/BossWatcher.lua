@@ -286,6 +286,246 @@ local active_phase
 
 local deathMaxEvents = 100
 
+-- The last fights are kept between the sessions (reload, relog, another character). A fight goes to the saved variables
+-- as text cut into strings, never as a table: every number of a table is a constant of the file, and a file with more
+-- than 262144 constants does not load, which would drop all the settings of the addon. A kept fight stays text until
+-- it is opened in the window.
+do
+local KEEP_CHUNK = 16000
+local KEEP_LIMIT = 12 * 1024 * 1024
+local keptOf = setmetatable({},{__mode = "k"})	-- [fight] = its saved strings
+
+local function KeepEscape(c)
+	return format("~%02X",strbyte(c))
+end
+local function KeepUnescape(h)
+	return strchar(tonumber(h,16))
+end
+
+local function KeepPack(root)
+	local buf, n = {}, 0
+	local busy = {}
+	local huge = math.huge
+	local function put(v)
+		local t = type(v)
+		if t == "number" then
+			if v ~= v or v == huge or v == -huge then
+				v = 0
+			end
+			n = n + 1
+			buf[n] = v % 1 == 0 and format("N%.0f;",v) or format("N%.14g;",v)
+		elseif t == "string" then
+			n = n + 1
+			buf[n] = "S"..#v..":"..v
+		elseif t == "boolean" then
+			n = n + 1
+			buf[n] = v and "T" or "F"
+		elseif t == "table" then
+			if busy[v] then
+				return false
+			end
+			busy[v] = true
+			n = n + 1
+			buf[n] = "{"
+			for k,val in pairs(v) do
+				local kt = type(k)
+				if kt == "number" or kt == "string" or kt == "boolean" then
+					local at = n
+					put(k)
+					if not put(val) then
+						for i=at+1,n do
+							buf[i] = nil
+						end
+						n = at
+					end
+				end
+			end
+			n = n + 1
+			buf[n] = "}"
+			busy[v] = nil
+		else
+			return false
+		end
+		return true
+	end
+	put(root)
+	-- no control characters in the file: the client does not write all of them in a form it can read back
+	return (gsub(table.concat(buf),"[%c~]",KeepEscape))
+end
+
+local function KeepUnpack(s)
+	s = gsub(s,"~(%x%x)",KeepUnescape)
+	local pos = 1
+	local function get()
+		local c = strbyte(s,pos)
+		if c == 78 then			-- N
+			local e = strfind(s,";",pos+1,true)
+			local v = tonumber(strsub(s,pos+1,e-1))
+			pos = e + 1
+			return v
+		elseif c == 83 then		-- S
+			local e = strfind(s,":",pos+1,true)
+			local len = tonumber(strsub(s,pos+1,e-1))
+			local v = strsub(s,e+1,e+len)
+			pos = e + len + 1
+			return v
+		elseif c == 84 then		-- T
+			pos = pos + 1
+			return true
+		elseif c == 70 then		-- F
+			pos = pos + 1
+			return false
+		elseif c == 123 then	-- {
+			pos = pos + 1
+			local t = {}
+			while strbyte(s,pos) ~= 125 do
+				local k = get()
+				local v = get()
+				if k == nil or v == nil then
+					error("bad data")
+				end
+				t[k] = v
+			end
+			pos = pos + 1
+			return t
+		end
+		error("bad data")
+	end
+	local ok,res = pcall(get)
+	if ok and type(res) == "table" and type(res.segments) == "table" and type(res.guids) == "table" and res.encounterStart and res.encounterEnd then
+		return res
+	end
+end
+
+local function KeepSplit(str)
+	local rec, pos, len = {size = #str}, 1, #str
+	while pos <= len do
+		local e = min(pos + KEEP_CHUNK - 1,len)
+		-- not in the middle of a letter
+		while e < len and e > pos do
+			local b = strbyte(str,e+1)
+			if b >= 128 and b < 192 then
+				e = e - 1
+			else
+				break
+			end
+		end
+		rec[#rec+1] = strsub(str,pos,e)
+		pos = e + 1
+	end
+	return rec
+end
+
+local function KeepStub(rec)
+	return {
+		kept = rec,
+		encounterName = rec.n,
+		encounterStartGlobal = tonumber(rec.s) or time(),
+		encounterStart = 0,
+		encounterEnd = tonumber(rec.d) or 0,
+		isEnded = true,
+	}
+end
+
+-- At logout: the fights of the list, the newest first, within the number set in the options
+function module:KeepFights()
+	local db = VMRT and VMRT.BossWatcher
+	if not db then
+		return
+	end
+	db.SAVED = nil
+	if db.keepFights == false then
+		return
+	end
+	local list, total = {}, 0
+	local maxFights = db.fightsNum or 2
+	for i=1,#module.db.data do
+		if #list >= maxFights then
+			break
+		end
+		local f = module.db.data[i]
+		local rec = nil
+		if type(f) == "table" then
+			if f.kept then
+				rec = f.kept
+			elseif keptOf[f] then
+				rec = keptOf[f]
+			elseif f.isEnded and not f.blank and f.encounterStart and f.encounterEnd then
+				local ok,str = pcall(KeepPack,f)
+				if ok and type(str) == "string" then
+					rec = KeepSplit(str)
+					rec.n = f.encounterName
+					rec.s = f.encounterStartGlobal
+					rec.d = f.encounterEnd - f.encounterStart
+				end
+			end
+		end
+		if rec then
+			local size = tonumber(rec.size) or 0
+			if #list > 0 and total + size > KEEP_LIMIT then
+				break
+			end
+			total = total + size
+			list[#list+1] = rec
+		end
+	end
+	if #list > 0 then
+		db.SAVED = list
+	end
+end
+
+-- At login: the kept fights go to the end of the list, still as text
+function module:LoadKept()
+	local db = VMRT.BossWatcher
+	local list = db.SAVED
+	if type(list) ~= "table" or db.keepFights == false then
+		db.SAVED = nil
+		return
+	end
+	for i=1,min(#list,db.fightsNum or 2) do
+		local rec = list[i]
+		if type(rec) == "table" and type(rec[1]) == "string" then
+			module.db.data[#module.db.data+1] = KeepStub(rec)
+		end
+	end
+end
+
+-- The chosen fight is read from its text when the window needs it; a fight that cannot be read leaves the list
+function module:OpenKept()
+	while true do
+		local f = module.db.data[module.db.nowNum]
+		local rec = f and f.kept
+		if not rec then
+			break
+		end
+		local fight = KeepUnpack(table.concat(rec))
+		if fight then
+			module.db.lastFightID = module.db.lastFightID + 1
+			fight.fightID = module.db.lastFightID
+			fight.isEnded = true
+			keptOf[fight] = rec
+			module.db.data[module.db.nowNum] = fight
+			break
+		end
+		tremove(module.db.data,module.db.nowNum)
+		module.db.nowNum = 1
+	end
+	if not module.db.data[module.db.nowNum] then
+		module.db.nowNum = 1
+		if not module.db.data[1] then
+			module:ClearData(true)
+		end
+	end
+end
+
+function module.main:PLAYER_LOGOUT()
+	if fightData then
+		pcall(_BW_End)
+	end
+	module:KeepFights()
+end
+end
+
 do
 	local function CheckForCombat()
 		if UnitAffectingCombat("player") or IsEncounterInProgress() then
@@ -318,6 +558,7 @@ function module:Disable()
 	end
 
 	module.main:UnregisterAllEvents()
+	module:RegisterEvents('PLAYER_LOGOUT')
 	module:UnregisterSlash()
 end
 
@@ -385,6 +626,14 @@ function module.options:Load()
 		end
 	end)
 
+	self.keepFights = ELib:Check(self,L.BossWatcherSaveVariables,VMRT.BossWatcher.keepFights ~= false):Point(15,-65):OnClick(function(self)
+		if self:GetChecked() then
+			VMRT.BossWatcher.keepFights = nil
+		else
+			VMRT.BossWatcher.keepFights = false
+		end
+	end)
+
 	self.sliderNum = ELib:Slider(self,L.BossWatcherOptionsFightsSave):Size(300):Point(20,-125):Range(1,25):SetTo(VMRT.BossWatcher.fightsNum or 1):OnChange(function(self,event) 
 		event = ExRT.F.Round(event)
 		VMRT.BossWatcher.fightsNum = event
@@ -446,10 +695,13 @@ function module.main:ADDON_LOADED()
 		fightsNum = 2,
 	}
 
+	VMRT.BossWatcher.fightsNum = VMRT.BossWatcher.fightsNum or 2
+	module:LoadKept()
+	module:RegisterEvents('PLAYER_LOGOUT')
+
 	if VMRT.BossWatcher.enabled then
 		module:Enable(true)
 	end
-	VMRT.BossWatcher.fightsNum = VMRT.BossWatcher.fightsNum or 2
 
 	VMRT.BossWatcher.trackingDamageSpells = VMRT.BossWatcher.trackingDamageSpells or {}
 	UpdateTrackingDamageSpellsTable()
@@ -2616,6 +2868,7 @@ function module:ClearData(isFirstLoad)
 	module.db.nowNum = 1
 	module.db.data = {
 		{
+			blank = true,
 			guids = {},
 			raidguids = {},
 			reaction = {},
@@ -3013,6 +3266,7 @@ function BWInterfaceFrameLoad()
 
 
 	BWInterfaceFrame:SetScript("OnShow",function (self)
+		module:OpenKept()
 		local fightData = module.db.data[module.db.nowNum]
 		local fightID = GetFightID(fightData)
 		if self.nowFightID ~= fightID then
