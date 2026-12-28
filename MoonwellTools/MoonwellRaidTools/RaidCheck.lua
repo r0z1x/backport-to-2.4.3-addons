@@ -3689,7 +3689,8 @@ addonMsgFrame:SetScript("OnEvent",function (self, event, ...)
 		(prefix == "D4" and message:find("^PT")) or
 		((prefix == "D5" or prefix == "D5WC" or prefix == "D5C") and message and select(3,strsplit("\t",message)) == "PT")
 	) then
-		if VMRT.RaidCheck.OnAttack and not (ExRT.isClassic or ExRT.isFE) then
+		-- a pull timer of another addon may come before the settings are loaded, or with the addon turned off
+		if VMRT and VMRT.RaidCheck and VMRT.RaidCheck.OnAttack and not (ExRT.isClassic or ExRT.isFE) then
 			local _time = GetTime()
 			if (_time - addonMsgAttack_AntiSpam) < 2 then
 				return

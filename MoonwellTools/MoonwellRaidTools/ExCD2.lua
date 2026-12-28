@@ -4514,6 +4514,7 @@ function module:Enable()
 
 	module:RegisterTimer()
 	module:RegisterEvents('SCENARIO_UPDATE','GROUP_ROSTER_UPDATE','COMBAT_LOG_EVENT_UNFILTERED','UNIT_PET','PLAYER_LOGOUT','CHALLENGE_MODE_RESET','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','ENCOUNTER_START','ENCOUNTER_END','PLAYER_SPECIALIZATION_CHANGED')
+	if MRT243 then module:RegisterEvents('UNIT_SPELLCAST_SUCCEEDED') end
 
 	module:CreateSpellDB()
 
@@ -4538,7 +4539,7 @@ function module:Disable()
 	end
 
 	module:UnregisterTimer()
-	module:UnregisterEvents('SCENARIO_UPDATE','GROUP_ROSTER_UPDATE','COMBAT_LOG_EVENT_UNFILTERED','UNIT_PET','PLAYER_LOGOUT','CHALLENGE_MODE_RESET','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','ENCOUNTER_START','ENCOUNTER_END','PLAYER_SPECIALIZATION_CHANGED','ARENA_COOLDOWNS_UPDATE','UNIT_AURA')
+	module:UnregisterEvents('SCENARIO_UPDATE','GROUP_ROSTER_UPDATE','COMBAT_LOG_EVENT_UNFILTERED','UNIT_PET','PLAYER_LOGOUT','CHALLENGE_MODE_RESET','PLAYER_REGEN_DISABLED','PLAYER_REGEN_ENABLED','ENCOUNTER_START','ENCOUNTER_END','PLAYER_SPECIALIZATION_CHANGED','ARENA_COOLDOWNS_UPDATE','UNIT_AURA','UNIT_SPELLCAST_SUCCEEDED')
 
 	module:UnregisterAddonMessage()
 end
@@ -5982,6 +5983,15 @@ do
 
 	local SCSSpells = {}
 	local SCSBlack = {}
+	local SCSLast
+	if MRT243 then
+		-- 2.4.3: the combat log tells only the start of these casts, never their end, so their cooldown never began;
+		-- the end of the cast comes from the unit. Rebirth and Soulstone Resurrection, every rank
+		for _,id in ipairs({20484,20739,20742,20747,20748,26994, 20707,20762,20763,20764,20765,27239}) do
+			SCSSpells[id] = true
+		end
+		SCSLast = {}
+	end
 	function module.main:UNIT_SPELLCAST_SUCCEEDED(unitID,castGUID,spellID)
 		if SCSSpells[spellID] then
 			if SCSBlack[castGUID] then
@@ -5991,6 +6001,15 @@ do
 
 			local guid = UnitGUID(unitID)
 			local name = UnitName(unitID)
+
+			if SCSLast then
+				-- one cast comes once for every unit that names the caster: raid3, target, focus
+				local key, now = (name or "")..(GetSpellName(spellID) or spellID), GetTime()
+				if SCSLast[key] and now - SCSLast[key] < 3 then
+					return
+				end
+				SCSLast[key] = now
+			end
 
 			eventsView.SPELL_CAST_SUCCESS(0,"SPELL_CAST_SUCCESS",false,guid,name,0,0,"","",0,0,spellID,GetSpellName(spellID),1)
 
