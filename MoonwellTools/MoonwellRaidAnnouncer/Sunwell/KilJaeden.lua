@@ -15,6 +15,9 @@ MoonwellRaidAnnouncer:RegisterServerCasts("Kil'jaeden", "Sunwell Plateau", {
 		-- timer bar only, no cast bar
 		{ header = "Countdowns", casts = {
 			{ 46680, timeronly = true }, -- Shadow Spike
+			-- Dragon Orb: the time until Kalecgos empowers the next orb, sent at the start of each
+			-- phase transition (the orbs follow the boss's health, so no time is known before it)
+			{ 45839, timeronly = true }, -- Vengeance of the Blue Flight
 		}},
 	},
 })
