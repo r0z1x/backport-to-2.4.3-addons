@@ -3317,7 +3317,7 @@ function atributo_damage:ToolTip_Enemies (instancia, numero, barra, keydown)
 				t = tooltip_temp_table [i]
 			end
 			t [1] = actor
-			t [2] = actor.targets [enemy_name] or 0
+			t [2] = actor.targets [self.nome] or 0
 			damage_taken = damage_taken + t [2]
 			i = i + 1
 		end
@@ -3347,6 +3347,8 @@ function atributo_damage:ToolTip_Enemies (instancia, numero, barra, keydown)
 
 		local player = tooltip_temp_table [o][1]
 		local total = tooltip_temp_table [o][2]
+		--> a cleared slot (t[1] = 0) can be sorted in front of an actor with the same amount
+		if (type (player) == "table") then
 		local player_name = _detalhes:GetOnlyName (player:name())
 
 		GameCooltip:AddLine (player_name .. " ", FormatTooltipNumber (_, total) .." (" .. _cstr ("%.1f", (total / damage_taken) * 100) .. "%)")
@@ -3369,6 +3371,7 @@ function atributo_damage:ToolTip_Enemies (instancia, numero, barra, keydown)
 
 		local r, g, b = unpack (_detalhes.class_colors [classe])
 		GameCooltip:AddStatusBar (total/top*100, 1, r, g, b, 1, false, enemies_background)
+		end
 
 	end
 
