@@ -5001,6 +5001,7 @@ function atributo_damage:MontaTooltipDamageTaken (esta_barra, index)
 
 	for index, tabela in _ipairs (habilidades) do
 		local nome, _, icone = _GetSpellInfo (tabela[1])
+		nome, icone = nome or (Loc ["STRING_UNKNOWSPELL"] .. " (" .. tabela[1] .. ")"), icone or [[Interface\Icons\INV_Misc_QuestionMark]] --the client may not know the spell
 		if (index < 8) then
 			GameTooltip:AddDoubleLine (index..". |T"..icone..":0|t "..nome, _detalhes:comma_value (tabela[2]).." (".._cstr("%.1f", tabela[2]/total*100).."%)", 1, 1, 1, 1, 1, 1)
 		else
@@ -5033,6 +5034,7 @@ function atributo_damage:MontaTooltipAlvos (esta_barra, index, instancia)
 		for target_name, amount in _pairs (spell.targets) do
 			if (target_name == inimigo) then
 				local nome, _, icone = _GetSpellInfo (spellid)
+				nome, icone = nome or (Loc ["STRING_UNKNOWSPELL"] .. " (" .. spellid .. ")"), icone or [[Interface\Icons\INV_Misc_QuestionMark]] --the client may not know the spell
 
 				local t = habilidades [i]
 				if (not t) then
@@ -5063,6 +5065,7 @@ function atributo_damage:MontaTooltipAlvos (esta_barra, index, instancia)
 						end
 
 						local nome, _, icone = _GetSpellInfo (_spellid)
+						nome, icone = nome or (Loc ["STRING_UNKNOWSPELL"] .. " (" .. _spellid .. ")"), icone or [[Interface\Icons\INV_Misc_QuestionMark]] --the client may not know the spell
 						t[1], t[2], t[3] = nome .. " (" .. PetName:gsub ((" <.*"), "") .. ")", amount, icone
 
 						i = i + 1

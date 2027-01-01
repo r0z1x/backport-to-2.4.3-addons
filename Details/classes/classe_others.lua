@@ -2291,6 +2291,7 @@ function atributo_misc:MontaTooltipAlvos (esta_barra, index)
 
 	for index, tabela in _ipairs (habilidades) do
 		local nome, rank, icone = _GetSpellInfo (tabela[1])
+		nome, icone = nome or (Loc ["STRING_UNKNOWSPELL"] .. " (" .. tabela[1] .. ")"), icone or [[Interface\Icons\INV_Misc_QuestionMark]] --the client may not know the spell
 		if (index < 8) then
 			GameTooltip:AddDoubleLine (index..". |T"..icone..":0|t "..nome, tabela[2].." (".._cstr("%.1f", tabela[2]/total*100).."%)", 1, 1, 1, 1, 1, 1)
 		else

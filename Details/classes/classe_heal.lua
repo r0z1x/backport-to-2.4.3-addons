@@ -2028,6 +2028,7 @@ function atributo_heal:MontaTooltipAlvos (esta_barra, index, instancia)
 		for target_name, amount in _pairs (tabela ["targets" .. targets_key]) do
 			if (target_name == inimigo) then
 				local nome, _, icone = _GetSpellInfo (spellid)
+				nome, icone = nome or (Loc ["STRING_UNKNOWSPELL"] .. " (" .. spellid .. ")"), icone or [[Interface\Icons\INV_Misc_QuestionMark]] --the client may not know the spell
 				habilidades [#habilidades+1] = {nome, amount, icone}
 			end
 		end
@@ -2044,6 +2045,7 @@ function atributo_heal:MontaTooltipAlvos (esta_barra, index, instancia)
 				for target_name, amount in _pairs (_skill ["targets" .. targets_key]) do
 					if (target_name == inimigo) then
 						local nome, _, icone = _GetSpellInfo (_spellid)
+						nome, icone = nome or (Loc ["STRING_UNKNOWSPELL"] .. " (" .. _spellid .. ")"), icone or [[Interface\Icons\INV_Misc_QuestionMark]] --the client may not know the spell
 						habilidades [#habilidades+1] = {nome, amount, icone}
 					end
 				end
